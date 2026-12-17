@@ -1,0 +1,54 @@
+# Dance Lights
+
+DanceLights uses your phone camera to follow a dancer and animate a virtual LED string. Pose detection and motion analysis run in the browser. Camera frames stay on the device.
+
+## Run locally
+
+Use Node.js 22.12+ and run:
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the printed localhost URL. Select **Try demo** to learn the gestures, then use the arrows on the preview to move between them. Select **Start camera** and allow camera access to try the controls yourself. Keep your shoulders and hands in the frame.
+
+Choose **Follow along with camera** to practice the selected demo with the character beside your camera view. Complete each gesture twice to move on automatically. For hips, each repetition includes a step in each direction.
+
+Bring both hands together to send two lights toward the center, then spread your hands to send them toward opposite ends. Keep both wrists visible to the camera. This effect uses pose tracking.
+
+Sweep one hand sideways to send a trail across the lights. The sweep uses wrist motion across the line from the same-side shoulder to the hip, so leaning with your arms still relative to your torso does not send a trail.
+
+Each hand fades in its matching half when raised above shoulder height. Raise both hands to light the whole string. Shift your hips sideways under your shoulders. A golden pulse runs from the center toward the side you shift to. Return to center between movements. If you repeat within 1.6 seconds, you build a combo in the same direction, with a faster pulse on the third shift. At 100% sensitivity, the displacement threshold is 16% of the hip width measured at rest. Keep your shoulders and hips in view. Shoulder gestures are temporarily disabled in the app.
+
+Stretch both arms out and ripple from one wrist through the two elbows to the opposite wrist to launch a rainbow wave that bends the wire and moves the bulbs with it. Keep both elbows and at least one wrist visible.
+
+Use the gear menu to choose Russian, English, or Thai. On the first visit, the app uses a supported browser language and falls back to English. Automatic character selection shows Ded Moroz in Russian and Santa in English and Thai. Changing the language returns the character to Automatic. You can then pick a character directly from the gear menu, which also contains theme, brightness, sensitivity, and calibration settings.
+
+Bend your knees slightly to dim the whole garland and straighten up to brighten it. Keep both shoulders and either your hips or your face in view. Raise a hand to light the corresponding half.
+
+Pointing is the default camera mode. Open **?** beside the gear to see the current camera mode and choose **Light pointer**, **Light ribbon** or **Gestures**. **Try camera** opens with the lessons for the selected mode. Close the guide to keep using the camera on your own. In pointing lessons the character has a separate garland that shows the expected response. Aim your forearm toward the garland to light the three nearest bulbs. Aim with both arms to light two groups. Lower your arms to fade the groups out. Clap overhead to cycle through Light pointer → Light ribbon → Gestures → Light pointer. Two chest-level claps within 800 ms cycle the palette in every mode. In Gestures, one clap gathers the lights. Light ribbon fills the bulbs between your hands, or from the opposite end when aiming with one hand.
+
+**Gesture sensitivity** adjusts the detection thresholds. Start at 100% and raise it for smaller movements. The app remembers the setting in the browser.
+
+For phone testing, serve the production build over HTTPS. A plain HTTP URL on a laptop's Wi-Fi address does not provide the camera's secure context. Run `npm run build` and publish the contents of `dist/` to a static HTTPS host such as GitHub Pages. The build uses relative asset paths for project sites.
+
+Select **Calibrate left / right** to choose where the first LED is from the dancer's position. The simulator displays the LEDs in that orientation so the visible effects follow the gestures. The browser remembers the choice.
+
+## How it works
+
+MediaPipe Pose Landmarker Lite provides one pose per processed frame. Activity comes from joint speed relative to torso size. An independent, smoothed hip-height signal supplies peaks for tempo and phase. The lights respond to activity while a steady series of peaks adds a phase-aligned pulse.
+
+`npm test` exercises motion analysis with synthetic landmarks. The model comes from the [MediaPipe Pose Landmarker model bundle](https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker#models). The build serves the model and WASM files alongside the app.
+
+This prototype contains Dance Sync and a virtual light output. Physical WLED control and multiple dancers are future milestones.
+
+## Gesture regression clips
+
+The locally generated gesture gallery (`tests/fixtures/index.html`) shows each synthetic case in its original and mirrored directions, including the two-handed lift starting with either hand. Each clip shows the animated figure, dimmer level, and current lighting response. The tests compare the timing, brightness, and mirrored positions of the effects. The traces start at pose landmarks to isolate motion and lighting from camera detection.
+
+[Gesture regression tests](tests/gesture-regressions.test.ts) cover still arms during a lean, a swipe during a lean, and a trail completing its pass after a short swipe. To generate the gallery and GIFs locally with Pillow installed:
+
+```sh
+node --experimental-strip-types scripts/gesture-frames.mjs | python3 scripts/render-gesture-gifs.py
+```

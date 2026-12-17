@@ -1,0 +1,9 @@
+node_modules/
+dist/
+public/wasm/
+
+/.idea/
+/garland-*.png
+/tree-*.png
+/tests/fixtures/**/*.gif
+/tests/fixtures/index.html

@@ -1,0 +1,110 @@
+import { bulbCounts, setLedCount, treeLayout, mapLedIndex } from '../src/lighting.ts'
+import { it } from 'node:test'
+import assert from 'node:assert/strict'
+import { makeShowcase } from '../src/showcase.ts'
+import { fitted, handTargets } from '../src/magic.ts'
+
+it('loops three modes with real clap, wave and hip triggers', () => {
+  const show = makeShowcase()
+  const frames = Array.from({length:show.duration / 50}, (_,i) => show(i*50).current)
+  assert.equal(show(show.duration).current, show(0).current)
+  assert.ok(frames.some(f => 'colorChanged' in f && f.colorChanged))
+  assert.ok(frames.some(f => 'motion' in f && f.motion.wave))
+  assert.ok(frames.some(f => 'hipLights' in f && f.hipLights.pulses.length))
+  for (const f of frames) {
+    if (!('aim' in f) || !f.aim.centers.length) continue
+    const targets = handTargets(f.pose, f.pattern).map(t=>t.target).sort((a,b)=>a-b)
+    // Both hands can aim at the same LED between claps.
+    assert.deepEqual(f.pattern === 'span' ? targets : [...new Set(targets)], f.aim.centers)
+  }
+})
+
+it('anchors the avatar to the snow and centers the camera', () => {
+  const area = {x:10,y:15,width:400,height:500} as DOMRect
+  assert.equal(fitted(area,4/3,true).y,215)
+  assert.equal(fitted(area,4/3,false).y,115)
+})
+
+it('connects a mirrored camera arm to its corresponding avatar wrist', () => {
+  const show = makeShowcase()
+  const f = show(show.seek(0, 2) + 1400).current
+  assert.ok('aim' in f)
+  const points = [...f.pose]
+  for (const i of [11,13,15]) [points[i], points[i+1]] = [points[i+1], points[i]]
+  assert.deepEqual(handTargets(points, f.pattern, true), handTargets(f.pose, f.pattern))
+})
+
+it('groups movements, steps through three overhead claps and wraps in both directions', () => {
+  const show = makeShowcase()
+  const clips = [show(0)]
+  while (clips.length < 30) {
+    const prev = clips[clips.length - 1]
+    const next = show(show.seek(prev.index, 1))
+    assert.equal(show(show.seek(next.index, -1)).index, prev.index)
+    if (!next.index) break
+    clips.push(next)
+  }
+  assert.equal(show(0).title, 'Make an arm wave')
+  assert.deepEqual(clips.filter(c => c.frames.some(f => 'patternChanged' in f && f.patternChanged))
+    .map(c => c.effect), ['dance', 'steady', 'span'])
+  for (const [effect, count] of [['steady', 3], ['span', 2], ['dance', 5]] as const) {
+    const group = clips.filter(c => c.effect === effect && c.total > 1)
+    assert.deepEqual(group.map(c => c.step), Array.from({ length: count }, (_, i) => i))
+    assert(group.every(c => c.total === count))
+  }
+  const dances = clips.filter(c => c.total === 5)
+  const signals = ['wave', 'clap', 'sweepVelocity', 'raisedHand', 'hipStep'] as const
+  signals.forEach((signal, i) => assert(dances[i].frames.some(f => 'motion' in f && f.motion[signal]), signal))
+  assert.notEqual(dances[1].frames[0].palette, dances[1].frames.at(-1)?.palette)
+  assert.equal(show(15000, true).current, show(0, true).current)
+  assert.equal(new Set(Array.from({ length: 5 }, (_, i) => show(i * 3000, true).title)).size, 5)
+})
+
+it('keeps both garlands and pointing frames aligned for every preset', () => {
+  try {
+    assert.deepEqual(bulbCounts, [19, 25, 50, 100, 150])
+    for (const count of bulbCounts) {
+      setLedCount(count)
+      const tree = treeLayout(count, 640, 480)
+      assert.equal(tree.length, count)
+      assert.equal(tree.filter(p => p.start).length, 3)
+      assert(tree.every(p => p.x > 0 && p.x < 640 && p.y > 0 && p.y < 480))
+      assert.equal(mapLedIndex(0, 'right'), count - 1)
+      const show = makeShowcase()
+      const one = show(show.seek(0, 2) + 1400).current
+      assert('lights' in one && one.lights.length === count && one.aim.centers.length === 1)
+      const two = show(show.seek(0, 3) + 1400).current
+      assert('lights' in two && two.aim.centers.length === 2)
+      const span = show(show.seek(0, 6) + 1400).current
+      assert('lights' in span && span.lights.filter(v => v > 0.5).length > count / 2)
+      const single = show(show.seek(0, 7) + 1400).current
+      assert('lights' in single && single.aim.singleHand && Math.max(single.lights[0], single.lights[count - 1]) > 0.5)
+    }
+  } finally {
+    setLedCount(19)
+  }
+})
+
+it('wraps arrows inside the selected demo mode and labels every example', async () => {
+  const { demoChapter } = await import('../src/showcase.ts')
+  for (const [mode, count] of [['steady',3],['span',2],['dance',5]] as const) {
+    const chapters = Array.from({ length: count }, (_, i) => demoChapter(mode, i))
+    assert.equal(new Set(chapters.map(c => c.caption)).size, count)
+    assert.deepEqual(demoChapter(mode, -1), chapters[count - 1])
+    assert.deepEqual(demoChapter(mode, count), chapters[0])
+  }
+})
+
+it('shows the overhead clap before announcing each new mode', () => {
+  const show = makeShowcase()
+  const clips = Array.from({length: show.duration / 50}, (_, i) => show(i * 50))
+  const changes = clips.filter((c, i) => c.switched && !clips[i - 1]?.switched)
+  assert.deepEqual(changes.map(c => c.switchTo), ['steady', 'span', 'dance'])
+  for (const c of changes) {
+    assert.ok('patternChanged' in c.current && c.current.patternChanged)
+    assert.ok(c.current.pose[15].y < c.current.pose[0].y)
+    assert.ok(c.current.pose[16].y < c.current.pose[0].y)
+    assert.ok(c.contact! >= 25)
+  }
+  assert.ok(clips.every(c => c.title !== 'Raise or lower brightness'))
+})
