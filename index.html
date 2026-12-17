@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title data-translate>Dance Lights · Control a virtual light string with your camera</title>
+  <script type="module" crossorigin src="./assets/index-DGNqyF3Z.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-giZfzoEi.css">
+</head>
+<body>
+  <main class="app-shell">
+    <header>
+      <div>
+        <h1>Dance <span>Lights</span></h1>
+        <p data-translate>Holiday magic in your hands</p>
+      </div>
+      <div class="header-actions">
+        <button id="view-switch" type="button" hidden></button>
+        <button id="preview-switch" type="button" hidden></button>
+        <details id="help-menu">
+          <summary aria-label="Mode help" title="Mode help">?</summary>
+          <div class="settings-popover help-popover">
+            <p id="help-intro"></p>
+            <h2 id="scene-heading" data-translate>Camera scene</h2>
+            <div id="scene-options" class="help-options"></div>
+            <p id="scene-note"></p>
+            <h2 id="mode-heading" data-translate>Light controls</h2>
+
+            <div id="effect-options" class="help-options"></div>
+            <p id="switch-hint" data-translate>Clap overhead to cycle through the effects in order.</p>
+            <p id="dance-clap" hidden data-translate>Clap once at chest height to gather the lights.</p>
+            <div id="pointing-hint" class="hint" hidden>
+              <div class="pointing-header">
+                <strong data-translate>Clap twice at chest height to change palette</strong>
+                <span id="pointing-color-status" role="status">
+                  <i id="pointing-color-swatch" aria-hidden="true"></i>
+                  <span id="pointing-color-name"></span>
+                </span>
+              </div>
+              <div id="color-options" role="group" aria-label="Light palette"></div>
+            </div>
+
+          </div>
+        </details>
+      <details id="settings-menu">
+        <summary aria-label="Settings" title="Settings">⚙</summary>
+        <div class="settings-popover">
+          <div class="settings-section">
+            <button id="preview-formats" data-translate>Preview formats</button>
+            <h2 data-translate>15-second video</h2>
+            <div class="settings-toggles">
+              <button id="linkedin" data-translate>Record 4:5 (LinkedIn)</button>
+              <button id="portrait" data-translate>Record 9:16</button>
+              <button id="landscape" data-translate>Record 16:9</button>
+            </div>
+            <p id="record-note" class="hint" data-translate>Silent clip without controls. Tap to finish early.</p>
+          </div>
+          <fieldset id="language" class="language-picker">
+            <legend data-translate>Language</legend>
+            <div class="language-options">
+              <label lang="ru"><input type="radio" name="language" value="ru"><span>Русский</span></label>
+              <label lang="en"><input type="radio" name="language" value="en" checked><span>English</span></label>
+              <label lang="th"><input type="radio" name="language" value="th"><span>ไทย</span></label>
+            </div>
+          </fieldset>
+          <div class="settings-section">
+            <h2 data-translate>Appearance</h2>
+            <div class="settings-toggles">
+              <button id="theme" type="button" aria-pressed="true" data-translate>Light theme</button>
+              <button id="camera-tree" type="button" aria-pressed="true" data-translate>Virtual tree</button>
+            </div>
+            <label for="bulb-count" data-translate>Number of bulbs</label>
+            <select id="bulb-count"></select>
+            <label for="demo-character" data-translate>Character</label>
+            <select id="demo-character">
+              <option value="auto" data-translate>Automatic (app language)</option>
+              <option value="santa" data-translate>Santa</option>
+              <option value="ded-moroz" data-translate>Ded Moroz</option>
+              <option value="snow-maiden" data-translate>Snow Maiden</option>
+            </select>
+            <div class="settings-columns">
+              <div>
+                <label for="hat-color" data-translate>Hat color</label>
+                <select id="hat-color">
+                  <option value="red" data-translate>Red</option>
+                  <option value="blue" data-translate>Ice blue</option>
+                  <option value="green" data-translate>Evergreen</option>
+                  <option value="purple" data-translate>Plum</option>
+                </select>
+              </div>
+              <div>
+                <label for="hat-height" data-translate>Hat height</label>
+                <input id="hat-height" type="range" min="-5" max="20" step="1" value="10">
+                <div class="range-ends" aria-hidden="true"><span data-translate>Lower</span><span data-translate>Higher</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="settings-section">
+            <h2 data-translate>Lights and gestures</h2>
+            <div>
+              <label for="brightness" data-translate>Brightness</label>
+              <input id="brightness" type="range" min="0.1" max="1" step="0.05" value="0.65">
+            </div>
+            <div>
+              <label for="sensitivity" data-translate>Gesture sensitivity</label>
+              <output id="sensitivity-value" for="sensitivity">100%</output>
+              <input id="sensitivity" type="range" min="0.7" max="1.6" step="0.05" value="1" aria-valuetext="100%">
+            </div>
+            <button id="calibrate" aria-controls="calibration" aria-expanded="false" data-translate>Calibrate left / right</button>
+            <p id="calibration-status" class="hint" role="status"></p>
+            <div id="calibration" hidden>
+              <p data-translate>Choose the side of the first LED as seen from where you dance.</p>
+              <p class="hint" data-translate>The simulator highlights the first LED on the selected side.</p>
+              <div class="buttons">
+                <button id="calibrate-left" data-translate>Left</button>
+                <button id="calibrate-right" data-translate>Right</button>
+                <button id="calibrate-cancel" data-translate>Cancel</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </details>
+      </div>
+    </header>
+    <section class="scene-panel" aria-label="Virtual lights">
+        <div class="light-scene">
+          <canvas id="house" aria-hidden="true" hidden></canvas>
+          <canvas id="portrait-sky" width="720" height="600" aria-hidden="true"></canvas>
+          <div class="tree" aria-hidden="true">
+            <canvas id="tree-lights" width="480" height="640"></canvas>
+          </div>
+          <canvas id="lights" width="640" height="340" aria-label="Virtual LED string"></canvas>
+          <canvas id="magic" aria-hidden="true"></canvas>
+          <div class="stage">
+            <canvas id="avatar" width="640" height="480" aria-label="Character" hidden></canvas>
+            <div class="live-preview">
+            <video playsinline muted hidden aria-label="Camera preview"></video>
+            <canvas id="pose" width="640" height="480" aria-label="Tracked pose"></canvas>
+            </div>
+          </div>
+          <div class="scene-atmosphere" aria-hidden="true"></div>
+          <div class="winter-decor" aria-hidden="true">
+            <div class="snowman"></div>
+          </div>
+          <aside id="practice-guide" aria-label="Follow the demo" hidden>
+            <button id="practice-close" type="button" aria-label="Close guide" title="Close guide">×</button>
+            <div class="practice-heading">
+              <div class="practice-label" data-translate>Tutorial · Follow along</div>
+              <h2 id="practice-title"></h2>
+              <p id="practice-hint"></p>
+            </div>
+            <canvas id="practice-lights" width="640" height="72" aria-label="Example garland" hidden></canvas>
+            <canvas id="practice-pose" width="640" height="480" aria-label="Gesture demonstration" aria-describedby="practice-hint"></canvas>
+            <p id="practice-status" role="status"></p>
+            <button id="practice-next" type="button">Skip gesture</button>
+          </aside>
+        </div>
+    </section>
+    <div class="controls-panel">
+      <section aria-label="Camera and demo">
+        <div id="demo-controls" hidden>
+          <div id="demo-modes" role="group" aria-label="Light controls"></div>
+          <div id="demo-arrows">
+            <button id="demo-prev" type="button" aria-label="Previous demo movement">‹</button>
+            <div class="demo-caption" aria-live="polite">
+              <span id="demo-title"></span>
+              <span id="demo-steps"></span>
+            </div>
+            <button id="demo-next" type="button" aria-label="Next demo movement">›</button>
+          </div>
+        </div>
+        <div class="mode-group"><div id="active-mode" role="status" hidden></div></div>
+        <p id="pointing-feedback" role="status" hidden></p>
+        <div class="buttons">
+          <button id="camera" data-translate>Try it yourself</button>
+          <button id="stop" hidden>Stop</button>
+        </div>
+        <p class="hint" id="status" role="status"></p>
+      </section>
+    </div>
+  </main>
+  <div id="framing-status" role="status"></div>
+  <div id="format-bar" hidden>
+    <div class="preview-scenes">
+      <button id="preview-camera" data-translate>Camera · Winter scene</button>
+      <button id="preview-winter" data-translate hidden>Winter scene</button>
+      <button id="preview-character" data-translate hidden>Character</button>
+    </div>
+    <button data-format="linkedin">4:5</button>
+    <button data-format="portrait">9:16</button>
+    <button data-format="landscape">16:9</button>
+    <button id="exit-format" data-translate>Close</button>
+  </div>
+  <dialog id="clip">
+    <video controls playsinline></video>
+    <form method="dialog"><a data-translate>Download video</a><button type="button" hidden id="share-clip" data-translate>Share</button><button data-translate>Close</button></form>
+  </dialog>
+</body>
+</html>

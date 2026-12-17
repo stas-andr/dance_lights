@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="116" height="174" viewBox="0 0 116 174">
+<defs>
+ <linearGradient id="snow" x2=".1" y2="1"><stop stop-color="#fff"/><stop offset=".48" stop-color="#dbedff"/><stop offset="1" stop-color="#6288be"/></linearGradient>
+ <radialGradient id="red" cx=".73" cy=".32" r=".72"><stop stop-color="#ff9e65"/><stop offset=".45" stop-color="#fa4934"/><stop offset=".8" stop-color="#b31830"/><stop offset="1" stop-color="#722443"/></radialGradient>
+ <linearGradient id="cap" x2=".3" y2="1"><stop stop-color="#8297ad"/><stop offset=".23" stop-color="#253048"/><stop offset=".75" stop-color="#090c1d"/><stop offset="1" stop-color="#373450"/></linearGradient>
+ <g id="twig">
+ <path fill="#103a41" d="M0 0L18 -14 14 -5 36 -17 30 -7 53 -13 47 -6 74 -1 56 5 65 11 42 8 52 18 29 11 36 20 12 12 18 23 0 13Z"/>
+ <path fill="none" stroke="#428885" stroke-width="2" d="M0 1l19 16M7 0l24 15M16 1l25 11M26 0l26 10M40 0l19 5M47 0l23-2M25 0l24-9M11 1l20-13"/>
+ <path fill="url(#snow)" d="M0 -8Q6 -19 15 -14Q28 -24 39 -13Q49 -15 54 -9Q67 -9 69 -2Q67 2 55 0Q51 7 44 1Q37 -3 29 3Q23 9 19 3Q8 8 0 3Z"/>
+ </g>
+</defs>
+<path d="M-8 132Q18 100 74 92" stroke="#623931" stroke-width="8" fill="none"/>
+<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#twig" transform="translate(-8 115) rotate(34)"/>
+<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#twig" transform="translate(11 107) rotate(11)"/>
+<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#twig" transform="translate(-14 103) rotate(-9)"/>
+<path fill="#10162b" stroke="#677d9b" d="M43 58L2 79 6 85 12 84 10 90 48 76Z"/>
+<path stroke="#422a2a" stroke-width="3" fill="none" d="M50 80l-4 12-6 2m6-2 5 3M66 82l1 9 6 3m-6-3-6 2"/>
+<path fill="url(#snow)" d="M15 76Q34 34 59 32Q81 38 87 70Q75 99 35 83Z"/>
+<path fill="url(#red)" d="M39 66Q46 44 72 33L91 48Q102 79 75 87Q52 90 39 66Z"/>
+<path fill="url(#cap)" d="M47 38Q63 12 88 23Q98 28 99 40L93 51 86 61Q74 44 47 38Z"/>
+<path fill="#101222" stroke="#9ba8c0" stroke-width=".8" d="M94 35Q105 36 109 43Q97 51 92 45Z"/>
+<path stroke="#596478" d="M95 42L108 43"/>
+<circle cx="85" cy="35" r="4.6" fill="#060917" stroke="#806953"/><circle cx="86" cy="33.6" r="1.6" fill="white"/>
+<g fill="url(#red)"><circle cx="25" cy="111" r="5"/><circle cx="36" cy="112" r="5.5"/><circle cx="30" cy="119" r="5"/></g>
+</svg>
