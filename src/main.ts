@@ -1,3 +1,6 @@
+import devSettings from './dev-settings.html?raw'
+import devFormats from './dev-formats.html?raw'
+import { mobileLesson } from './mobile-lesson'
 import { garlandLayout } from './garland'
 import { paintSky } from './portrait-sky'
 import { CameraPresence, waitingMessage, type CameraTask } from './presence'
@@ -7,10 +10,10 @@ import { makeShowcase, demoExamples, demoChapter, pointingExamples, type Effect 
 import { WinterView } from './winter-view'
 import { AvatarPose } from './avatar'
 import { resolveCharacter, resolveLanguage, translate } from './language'
-import { FilesetResolver, PoseLandmarker, type MPMask } from '@mediapipe/tasks-vision'
+import type { PoseLandmarker, MPMask } from '@mediapipe/tasks-vision'
 import { frameMs } from './gestures'
 import { replayGesture } from './gesture-replay'
-import { drawFestiveDancer } from './festive-dancer'
+import { drawFestiveDancer, prepareCostume } from './festive-dancer'
 import { waitingLight, hipLightStrength, idleHipLights, stepHipLights, bulbHue, dimmerBackground, handLightLevel, shoulderLightLevel, idleHandLight, idleShoulderLights, idlePair, idleTrail, mapLedIndex, wireWaveOffset,
   initialDimmerState, initialIdleFade, initialRenderedBrightness, ledCount, bulbCounts, setLedCount, treeLayout, pairLightLevel, stepHandLight,
   stepHorizontalEffects, stepIdleFade, stepRenderedBrightness, sideLightLevel, type FirstLedSide, type RenderedBrightness } from './lighting'
@@ -24,12 +27,19 @@ import './style.css'
 
 paintSky(document.querySelector<HTMLCanvasElement>('#portrait-sky')!)
 const magic = new Magic()
+if (import.meta.env.DEV) {
+  document.querySelector('#settings-menu .settings-popover')!.insertAdjacentHTML('beforeend', devSettings)
+  document.body.insertAdjacentHTML('beforeend', devFormats)
+}
 const countSelect = document.querySelector<HTMLSelectElement>('#bulb-count')!
 const countKey = 'dance-lights-bulb-count'
-try { setLedCount(Number(localStorage.getItem(countKey))) } catch { /* storage unavailable */ }
-for (const count of bulbCounts) countSelect.add(new Option(String(count), String(count)))
-countSelect.value = String(ledCount)
-let showcase = makeShowcase()
+if (import.meta.env.DEV) {
+  try { setLedCount(Number(localStorage.getItem(countKey))) } catch { /* storage unavailable */ }
+  for (const count of bulbCounts) countSelect.add(new Option(String(count), String(count)))
+  countSelect.value = String(ledCount)
+}
+
+let showcase: ReturnType<typeof makeShowcase> | undefined
 let autoDemo = true
 let autoStart = 0
 let lastClip = -1
@@ -41,7 +51,6 @@ const languageKey = 'dancelights.language'
 let language = resolveLanguage(null, navigator.language)
 const t = (message: string) => translate(language, message)
 const character = document.querySelector<HTMLSelectElement>('#demo-character')!
-const hatColor = document.querySelector<HTMLSelectElement>('#hat-color')!
 const hatHeight = document.querySelector<HTMLInputElement>('#hat-height')!
 const settingsMenu = document.querySelector<HTMLDetailsElement>('#settings-menu')!
 const helpMenu = document.querySelector<HTMLDetailsElement>('#help-menu')!
@@ -50,14 +59,13 @@ const pose = document.querySelector<HTMLCanvasElement>('#pose')!
 const lights = document.querySelector<HTMLCanvasElement>('#lights')!
 const treeCanvas = document.querySelector<HTMLCanvasElement>('#tree-lights')!
 const status = document.querySelector<HTMLParagraphElement>('#status')!
-const themeButton = document.querySelector<HTMLButtonElement>('#theme')!
-const cameraTreeButton = document.querySelector<HTMLButtonElement>('#camera-tree')!
-const themeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!
+
 const cameraButton = document.querySelector<HTMLButtonElement>('#camera')!
 const pointingHint = document.querySelector<HTMLElement>('#pointing-hint')!
 const pointingColorName = document.querySelector<HTMLElement>('#pointing-color-name')!
 const pointingColorSwatch = document.querySelector<HTMLElement>('#pointing-color-swatch')!
 const practiceGuide = document.querySelector<HTMLElement>('#practice-guide')!
+const lessonUI = mobileLesson(practiceGuide, t, () => language)
 const practiceTitle = document.querySelector<HTMLHeadingElement>('#practice-title')!
 const practiceHint = document.querySelector<HTMLParagraphElement>('#practice-hint')!
 const practiceStatus = document.querySelector<HTMLParagraphElement>('#practice-status')!
@@ -78,42 +86,37 @@ const calibrateButton = document.querySelector<HTMLButtonElement>('#calibrate')!
 const calibrateLeft = document.querySelector<HTMLButtonElement>('#calibrate-left')!
 const calibrationStatus = document.querySelector<HTMLParagraphElement>('#calibration-status')!
 const calibrationKey = 'dancelights.firstLedSide'
-const themeKey = 'dancelights.theme'
+
 const sensitivityKey = 'dancelights.sensitivity'
 const characterKey = 'dancelights.demoCharacter'
-const cameraTreeKey = 'dancelights.cameraTree'
-const hatColorKey = 'dancelights.hatColor'
-const hatHeightKey = 'dancelights.hatHeight'
-const hatColors = new Map([
-  ['red', ['#fb525e', '#a70e35']],
-  ['blue', ['#79dafa', '#245da7']],
-  ['green', ['#61c58c', '#1b6551']],
-  ['purple', ['#cb8df4', '#65368e']],
-])
-type Theme = 'light' | 'dark'
 
+
+const hatHeightKey = 'dancelights.hatHeight'
 const skeleton = pose.getContext('2d')!
 const leds = lights.getContext('2d')!
 const treeLeds = treeCanvas.getContext('2d')!
 let treeBulbs = treeLayout(ledCount, treeCanvas.width, treeCanvas.height)
-countSelect.onchange = () => {
-  setLedCount(Number(countSelect.value))
-  try { localStorage.setItem(countKey, String(ledCount)) } catch { /* session only */ }
-  treeBulbs = treeLayout(ledCount, treeCanvas.width, treeCanvas.height)
-  darkZones = Array<number>(ledCount).fill(0)
-  pointingLights = darkZones
-  aim = idlePointingAim
-  magic.bulbs.length = 0
-  showcase = makeShowcase()
-  if (pointingPractice) {
-    pointingGuideFrames = pointingPracticeFrames(pointingPractice.lesson, pointingControls.pattern, pointingControls.color.index)
-    pointingPractice = new PointingPractice(pointingPractice.lesson)
+if (import.meta.env.DEV) {
+  countSelect.onchange = () => {
+    setLedCount(Number(countSelect.value))
+    try { localStorage.setItem(countKey, String(ledCount)) } catch { /* session only */ }
+    treeBulbs = treeLayout(ledCount, treeCanvas.width, treeCanvas.height)
+    darkZones = Array<number>(ledCount).fill(0)
+    pointingLights = darkZones
+    aim = idlePointingAim
+    magic.bulbs.length = 0
+    showcase = undefined
+    if (pointingPractice) {
+      pointingGuideFrames = pointingPracticeFrames(pointingPractice.lesson, pointingControls.pattern, pointingControls.color.index)
+      pointingPractice = new PointingPractice(pointingPractice.lesson)
+    }
+    if (mode === 'demo' && !autoDemo) playSelectedDemo()
+    drawnGlow = -1
   }
-  if (mode === 'demo' && !autoDemo) playSelectedDemo()
-  drawnGlow = -1
 }
 const availableGestures = { shoulderSteps: false }
 const tracker = new MotionTracker(availableGestures)
+
 // Keep the previously calibrated clap threshold in the demo.
 try {
   const saved = Number(localStorage.getItem('dance-lights.clapTravel.v1'))
@@ -155,18 +158,20 @@ let previewEnabled = true
 const previewCamera = document.querySelector<HTMLButtonElement>('#preview-camera')!
 const previewWinter = document.querySelector<HTMLButtonElement>('#preview-winter')!
 const previewCharacter = document.querySelector<HTMLButtonElement>('#preview-character')!
-previewWinter.onclick = () => selectView('Winter scene')
-previewCharacter.onclick = () => selectView('Character')
-previewCamera.onclick = async () => {
-  finishRecording()
-  const previous = view
-  view = 'Winter scene'
-  await startCamera(false)
-  if (mode === 'demo') {
-    view = previous
-    updateView()
+if (import.meta.env.DEV) {
+  previewWinter.onclick = () => selectView('Winter scene')
+  previewCharacter.onclick = () => selectView('Character')
+  previewCamera.onclick = async () => {
+    finishRecording()
+    const previous = view
+    view = 'Winter scene'
+    await startCamera(false)
+    if (mode === 'demo') {
+      view = previous
+      updateView()
+    }
+    if (mode === 'camera') document.getElementById('preview-formats')!.click()
   }
-  if (mode === 'camera') document.getElementById('preview-formats')!.click()
 }
 
 function updateView() {
@@ -180,12 +185,14 @@ function updateView() {
     button.setAttribute('aria-pressed', String(view === name))
     button.disabled = changingView || mode === 'loading'
   }
-  previewCamera.hidden = live
-  previewCamera.disabled = mode === 'loading'
-  for (const button of [previewWinter, previewCharacter]) {
-    button.hidden = !live
-    button.disabled = changingView || mode === 'loading'
-    button.setAttribute('aria-pressed', String(view === (button === previewWinter ? 'Winter scene' : 'Character')))
+  if (import.meta.env.DEV) {
+    previewCamera.hidden = live
+    previewCamera.disabled = mode === 'loading'
+    for (const button of [previewWinter, previewCharacter]) {
+      button.hidden = !live
+      button.disabled = changingView || mode === 'loading'
+      button.setAttribute('aria-pressed', String(view === (button === previewWinter ? 'Winter scene' : 'Character')))
+    }
   }
   const active = live && view === 'Character'
   stage.toggleAttribute('data-winter', live && view === 'Winter scene')
@@ -285,38 +292,29 @@ let pointingControls = initialPointingControls
 let pointingAimStarted = 0
 let firstLedSide: FirstLedSide = 'left'
 let calibrating = false
-let theme: Theme = 'light'
-
-function applyTheme(next: Theme) {
-  theme = next
-  document.documentElement.dataset.theme = next
-  themeColor.content = next === 'light' ? '#ffffff' : '#10111a'
-  themeButton.setAttribute('aria-pressed', String(next === 'light'))
-  drawnGlow = -1
-}
-
 try {
   language = resolveLanguage(localStorage.getItem(languageKey), navigator.language)
-  const savedSensitivity = Number(localStorage.getItem(sensitivityKey))
-  if (savedSensitivity >= Number(sensitivity.min) && savedSensitivity <= Number(sensitivity.max)) {
-    sensitivity.valueAsNumber = savedSensitivity
-  }
-  const savedTheme = localStorage.getItem(themeKey)
   const savedCharacter = localStorage.getItem(characterKey)
-  const savedHatColor = localStorage.getItem(hatColorKey)
-  const savedHatHeight = localStorage.getItem(hatHeightKey)
-  if (savedHatColor && hatColors.has(savedHatColor)) hatColor.value = savedHatColor
-  if (savedHatHeight !== null && Number.isFinite(Number(savedHatHeight))) hatHeight.value = savedHatHeight
-  if (localStorage.getItem(cameraTreeKey) === 'false') setCameraTree(false)
   if (savedCharacter === 'santa' || savedCharacter === 'ded-moroz' || savedCharacter === 'snow-maiden') character.value = savedCharacter
-  if (savedTheme === 'light' || savedTheme === 'dark') applyTheme(savedTheme)
-  const saved = localStorage.getItem(calibrationKey)
-  if (saved === 'left' || saved === 'right') {
-    firstLedSide = saved
-    calibrationMessage = `First LED set to the ${saved}.`
+  if (import.meta.env.DEV) {
+    const savedSensitivity = Number(localStorage.getItem(sensitivityKey))
+    if (savedSensitivity >= Number(sensitivity.min) && savedSensitivity <= Number(sensitivity.max)) {
+      sensitivity.valueAsNumber = savedSensitivity
+    }
+    const savedHatHeight = localStorage.getItem(hatHeightKey)
+    if (savedHatHeight !== null && Number.isFinite(Number(savedHatHeight))) hatHeight.value = savedHatHeight
+    const saved = localStorage.getItem(calibrationKey)
+    if (saved === 'left' || saved === 'right') {
+      firstLedSide = saved
+      calibrationMessage = `First LED set to the ${saved}.`
+    }
   }
 } catch {
   // Settings still work for this session if browser storage is blocked.
+}
+
+function gestureSensitivity() {
+  return import.meta.env.DEV ? sensitivity.valueAsNumber : 1
 }
 
 function showSensitivity() {
@@ -325,30 +323,12 @@ function showSensitivity() {
   sensitivity.setAttribute('aria-valuetext', label)
 }
 
-showSensitivity()
-for (const [control, key] of [[hatColor, hatColorKey], [hatHeight, hatHeightKey]] as const) {
-  control.addEventListener('change', () => {
-    try {
-      localStorage.setItem(key, control.value)
-    } catch {
-      // The setting still applies to the current session.
-    }
+if (import.meta.env.DEV) {
+  showSensitivity()
+  hatHeight.addEventListener('change', () => {
+    try { localStorage.setItem(hatHeightKey, hatHeight.value) } catch { /* session only */ }
   })
 }
-function setCameraTree(show: boolean) {
-  cameraTreeButton.setAttribute('aria-pressed', String(show))
-  stage.toggleAttribute('data-hide-tree', !show)
-}
-
-cameraTreeButton.addEventListener('click', () => {
-  const show = cameraTreeButton.getAttribute('aria-pressed') !== 'true'
-  setCameraTree(show)
-  try {
-    localStorage.setItem(cameraTreeKey, String(show))
-  } catch {
-    // The choice still applies to this session if storage is blocked.
-  }
-})
 
 character.addEventListener('change', () => {
   try {
@@ -391,24 +371,17 @@ document.addEventListener('keydown', event => {
   }
 })
 
-sensitivity.addEventListener('input', () => {
-  showSensitivity()
-  if (mode === 'demo' && pointingControls.dancing) playDemoExample()
-  try {
-    localStorage.setItem(sensitivityKey, sensitivity.value)
-  } catch {
-    // The slider still applies to this session if storage is blocked.
-  }
-})
-
-themeButton.addEventListener('click', () => {
-  applyTheme(theme === 'light' ? 'dark' : 'light')
-  try {
-    localStorage.setItem(themeKey, theme)
-  } catch {
-    // The selected theme stays active for this session.
-  }
-})
+if (import.meta.env.DEV) {
+  sensitivity.addEventListener('input', () => {
+    showSensitivity()
+    if (mode === 'demo' && pointingControls.dancing) playDemoExample()
+    try {
+      localStorage.setItem(sensitivityKey, sensitivity.value)
+    } catch {
+      // The slider still applies to this session if storage is blocked.
+    }
+  })
+}
 
 function stop(message = '') {
   activeMode.hidden = true
@@ -461,7 +434,10 @@ async function startCamera(teach = true) {
   if (mode === 'demo' && autoDemo) selectEffect(displayedEffect, displayedStep)
   stop()
   const request = generation
-  // Commit the final scene layout before the permission prompt or model load.
+  // Release the demo timeline before loading the pose model.
+  showcase = undefined
+  demoFrames = undefined
+  pointingDemoFrames = []
   mode = 'loading'
   stage.dataset.camera = ''
   stage.dataset.waiting = ''
@@ -490,6 +466,8 @@ async function startCamera(teach = true) {
     await video.play()
     if (request !== generation) return
     video.hidden = false
+    const { FilesetResolver, PoseLandmarker } = await import('@mediapipe/tasks-vision')
+    if (request !== generation) return
     const files = await FilesetResolver.forVisionTasks(new URL('wasm', document.baseURI).href)
     if (request !== generation) return
     const model = await PoseLandmarker.createFromOptions(files, {
@@ -590,10 +568,10 @@ function drawCameraOverlay(points: Point[], mask?: MPMask) {
   skeleton.save()
   skeleton.translate((left.x + right.x) * pose.width / 2, (left.y + right.y) * pose.height / 2)
   skeleton.rotate(tilt)
-  skeleton.translate(0, -size * (0.28 + hatHeight.valueAsNumber / 100))
+  skeleton.translate(0, -size * (0.28 + (import.meta.env.DEV ? hatHeight.valueAsNumber : 10) / 100))
   skeleton.scale(size, size)
   const felt = skeleton.createLinearGradient(-0.45, -0.45, 0.5, 0.04)
-  const [highlight, shadow] = hatColors.get(hatColor.value) ?? hatColors.get('red')!
+  const [highlight, shadow] = ['#fb525e', '#a70e35']
   felt.addColorStop(0, highlight)
   felt.addColorStop(1, shadow)
   skeleton.fillStyle = felt
@@ -747,13 +725,30 @@ function pauseCameraScene() {
   pointingFeedback.hidden = true
 }
 
+let lastGuideFrame = -Infinity
+function renderLesson(time: number) {
+  // The demo data is sampled at 20 fps, even on high refresh-rate screens.
+  if (time - lastGuideFrame < frameMs - 1) return
+  lastGuideFrame = time
+  if (pointingPractice) drawPointingGuide(time)
+  else if (practice) drawGestureGuide(time)
+}
+
 function frame(time: number) {
+  if (lessonUI.visible && (lessonUI.preview || (!practice && !pointingPractice))) {
+    // No pose inference or hidden scene rendering while reading the lesson.
+    renderLesson(time)
+    lastFrame = time
+    requestAnimationFrame(frame)
+    return
+  }
   const liveAvatar = mode === 'camera' && view === 'Character'
   const drawMagic = (pattern?: keyof typeof pointingLabels, hue = 46) => {
     magic.draw(time, liveAvatar ? avatar : pose, true, pattern, hue)
   }
   if (mode === 'demo' && autoDemo) {
     if (!autoStart) autoStart = time
+    showcase ??= makeShowcase()
     const clip = showcase(time - autoStart, document.body.classList.contains('filming'))
     const { current, index } = clip
     if (current.palette !== pointingControls.color.index) {
@@ -853,11 +848,11 @@ function frame(time: number) {
           ready = true
           showCameraMessage('')
           delete stage.dataset.waiting
-          drawCameraOverlay(points, result.segmentationMasks?.[0])
+          if (!lessonUI.visible) drawCameraOverlay(points, result.segmentationMasks?.[0])
         })
         if (ready) {
           magic.raw = points
-          const sample = tracker.update(points, time, pose.width / pose.height, sensitivity.valueAsNumber)
+          const sample = tracker.update(points, time, pose.width / pose.height, gestureSensitivity())
           const next = stepPointingControls(pointingControls, points, Boolean(sample.clap), time, pose.width / pose.height)
           const modeChanged = next.dancing !== pointingControls.dancing
           const patternChanged = modeChanged || next.pattern !== pointingControls.pattern
@@ -907,6 +902,17 @@ function frame(time: number) {
     pauseCameraScene()
     lastInference = -Infinity
   }
+  const currentLesson = practice ?? pointingPractice
+  if (lessonUI.visible && currentLesson) {
+    lessonUI.update(presence.active ? '' : presence.hint, currentLesson.repetitions)
+    renderLesson(time)
+    if (!presence.active || pointingPractice) {
+      if (presence.active && pointingPractice) advancePointingLesson(time)
+      lastFrame = time
+      requestAnimationFrame(frame)
+      return
+    }
+  }
   if (mode === 'loading' || (mode === 'camera' && !presence.active)) {
     if (drawnGlow === -1 || time - waitingFrame >= 1000 / 30) {
       drawLights(brightness.valueAsNumber, initialRenderedBrightness, 0, undefined, undefined, time)
@@ -935,7 +941,10 @@ function frame(time: number) {
       drawnGlow = glow
     }
     drawMagic(aim.centers.length ? pointingControls.pattern : undefined, paletteHue(pointingControls.color.index, 0) ?? 0)
-    if (pointingPractice) drawPointingLesson(time)
+    if (pointingPractice) {
+      drawPointingGuide(time)
+      advancePointingLesson(time)
+    }
     lastFrame = time
     requestAnimationFrame(frame)
     return
@@ -960,18 +969,7 @@ function frame(time: number) {
     !acceptsGestures || paired || Boolean(trail.speed || motion.wavePreparing) ||
     Math.abs(motion.horizontalWristVelocity ?? 0) > 0.2)
   if (practice && demoFrames && !presence.holding) {
-    demoStartedAt ??= time
-    const guide = demoFrames[Math.floor((time - demoStartedAt) / frameMs) % demoFrames.length]
-    drawFestiveDancer(practiceDancer, guide.pose, demoCostume())
-    const levels = Array.from({ length: ledCount }, (_, i) => {
-      const x = i / (ledCount - 1)
-      const wiring = mapLedIndex(i, firstLedSide) / (ledCount - 1)
-      const effect = guide.pair.visibility >= .01
-        ? pairLightLevel(x, guide.pair, 1, .08)
-        : sideLightLevel(wiring, guide.trail.position, guide.trail.direction, guide.trail.visibility, firstLedSide, .08)
-      return Math.max(effect, hipLightStrength(x, guide.hipLights), handLightLevel(wiring, guide.renderedBrightness, 1, firstLedSide, .08))
-    })
-    drawPracticeLights(levels, guide.palette ?? pointingControls.color.index, guide.trail)
+    if (!lessonUI.visible) drawGestureGuide(time)
     practice.advance({ motion, trail, pair, hipLights, hands: handLight.active, brightness: dimmer.level })
     if (practice.complete && practiceAdvanceAt === undefined) {
       practiceAdvanceAt = time + 850
@@ -979,6 +977,11 @@ function frame(time: number) {
     }
     showPracticeProgress()
     if (practiceAdvanceAt !== undefined && time >= practiceAdvanceAt) nextPracticeExample()
+  }
+  if (lessonUI.visible) {
+    lastFrame = time
+    requestAnimationFrame(frame)
+    return
   }
   const displayed = replayFrame?.renderedBrightness ??
     (renderedBrightness = stepRenderedBrightness(renderedBrightness, dimmer.level,
@@ -1164,15 +1167,15 @@ function demoCostume() {
 function startTutorial() {
   if (pointingControls.dancing) {
     practiceLessonsLeft = demoExamples.length
-    startPracticeExample()
+    startPracticeExample(true)
   } else {
     tutorial = pointingTutorials[chosenEffect ?? 'steady']
     pointingLessonIndex = pointingDemoIndex % tutorial.length
-    startPointingLesson()
+    startPointingLesson(true)
   }
 }
 
-function startPracticeExample() {
+function startPracticeExample(preview = false) {
   const [gesture] = demoExamples[demoIndex]
   tracker.reset()
   motion = idle
@@ -1194,15 +1197,17 @@ function startPracticeExample() {
   practiceGuide.scrollTop = 0
   practiceGuide.querySelector('.practice-heading')!.scrollTop = 0
   practiceGuide.hidden = false
+  lessonUI.open(demoExamples.length - practiceLessonsLeft + 1, demoExamples.length, preview)
 }
 
 function nextPracticeExample() {
   if (!practice) {
-    practiceGuide.hidden = true
+    dismissPractice()
     return
   }
   practiceLessonsLeft--
   if (practiceLessonsLeft === 0) {
+    demoFrames = undefined
     practice = undefined
     practiceAdvanceAt = undefined
     practiceCanvas.hidden = true
@@ -1214,7 +1219,7 @@ function nextPracticeExample() {
   startPracticeExample()
 }
 
-function startPointingLesson() {
+function startPointingLesson(preview = false) {
   const lesson = tutorial[pointingLessonIndex]
   chosenEffect = lesson.pattern
   pointingDemoIndex = pointingLessonIndex < pointingExamples[lesson.pattern].length ? pointingLessonIndex : 0
@@ -1235,6 +1240,7 @@ function startPointingLesson() {
   practiceGuide.removeAttribute('data-complete')
   showPointingPattern()
   showPointingLesson()
+  lessonUI.open(pointingLessonIndex + 1, tutorial.length, preview)
 }
 
 function showPointingLesson() {
@@ -1282,11 +1288,30 @@ function drawPracticeLights(lights: number[], palette: number, wave?: typeof tra
   practiceLights.shadowBlur = 0
 }
 
-function drawPointingLesson(time: number) {
+function drawGestureGuide(time: number) {
+  if (!demoFrames) return
+  demoStartedAt ??= time
+  const guide = demoFrames[Math.floor((time - demoStartedAt) / frameMs) % demoFrames.length]
+  drawFestiveDancer(practiceDancer, guide.pose, demoCostume())
+  const levels = Array.from({ length: ledCount }, (_, i) => {
+    const x = i / (ledCount - 1)
+    const wiring = mapLedIndex(i, firstLedSide) / (ledCount - 1)
+    const effect = guide.pair.visibility >= .01
+      ? pairLightLevel(x, guide.pair, 1, .08)
+      : sideLightLevel(wiring, guide.trail.position, guide.trail.direction, guide.trail.visibility, firstLedSide, .08)
+    return Math.max(effect, hipLightStrength(x, guide.hipLights), handLightLevel(wiring, guide.renderedBrightness, 1, firstLedSide, .08))
+  })
+  drawPracticeLights(levels, guide.palette ?? pointingControls.color.index, guide.trail)
+}
+
+function drawPointingGuide(time: number) {
   pointingGuideStarted ??= time
   const guide = pointingGuideFrames[Math.floor((time - pointingGuideStarted) / frameMs) % pointingGuideFrames.length]
   drawFestiveDancer(practiceDancer, guide.pose, demoCostume())
   drawPracticeLights(guide.lights, guide.palette)
+}
+
+function advancePointingLesson(time: number) {
   showPointingProgress()
   if (pointingPractice?.complete && practiceAdvanceAt === undefined) {
     practiceAdvanceAt = time + 850
@@ -1303,12 +1328,15 @@ function nextPointingLesson() {
     return
   }
   pointingPractice = undefined
+  pointingGuideFrames = []
   practiceCanvas.hidden = true
   practiceLightsCanvas.hidden = true
   showPracticeFinished()
 }
 
 function dismissPractice() {
+  lessonUI.hide()
+  if (practice) demoFrames = undefined
   practice = undefined
   pointingPractice = undefined
   pointingGuideFrames = []
@@ -1330,12 +1358,12 @@ function playDemoExample() {
   const [example] = demoExamples[demoIndex]
   if (example === 'clap-and-spread') {
     let color = { ...pointingControls.color, lastClap: -Infinity }
-    demoFrames = replayGesture('double-clap', sensitivity.valueAsNumber, false, availableGestures).map((frame, i) => {
+    demoFrames = replayGesture('double-clap', gestureSensitivity(), false, availableGestures).map((frame, i) => {
       color = stepPointingColor(color, Boolean(frame.motion.clap), i * frameMs)
       return { ...frame, palette: color.index }
     })
   } else {
-    demoFrames = replayGesture(example, sensitivity.valueAsNumber, false, availableGestures)
+    demoFrames = replayGesture(example, gestureSensitivity(), false, availableGestures)
   }
   demoStartedAt = undefined
   showDemoInstructions()
@@ -1406,16 +1434,19 @@ function finishCalibration(side?: FirstLedSide) {
   calibrateButton.focus()
 }
 
-calibrateButton.addEventListener('click', () => {
-  calibrating = true
-  calibration.hidden = false
-  calibrateButton.setAttribute('aria-expanded', 'true')
-  drawnGlow = -1
-  calibrateLeft.focus()
-})
-calibrateLeft.addEventListener('click', () => finishCalibration('left'))
-document.querySelector('#calibrate-right')!.addEventListener('click', () => finishCalibration('right'))
-document.querySelector('#calibrate-cancel')!.addEventListener('click', () => finishCalibration())
+if (import.meta.env.DEV) {
+  calibrateButton.addEventListener('click', () => {
+    calibrating = true
+    calibration.hidden = false
+    calibrateButton.setAttribute('aria-expanded', 'true')
+    drawnGlow = -1
+    calibrateLeft.focus()
+  })
+  calibrateLeft.addEventListener('click', () => finishCalibration('left'))
+  document.querySelector('#calibrate-right')!.addEventListener('click', () => finishCalibration('right'))
+  document.querySelector('#calibrate-cancel')!.addEventListener('click', () => finishCalibration())
+}
+
 const framingStatus = document.getElementById('framing-status')!
 function showCameraMessage(message: string) {
   if (cameraMessage === message) return
@@ -1470,6 +1501,7 @@ function showPracticeFinished() {
   practiceHint.textContent = ''
   practiceStatus.textContent = t('Keep dancing with the lights.')
   practiceNext.textContent = t('Close')
+  lessonUI.finish()
 }
 
 const staticLabels = [...document.querySelectorAll('[data-translate], [aria-label], [title]')]
@@ -1492,7 +1524,7 @@ function applyLanguage() {
   }
   stopButton.textContent = t('Stop camera')
   framingStatus.textContent = status.textContent = t(cameraMessage)
-  calibrationStatus.textContent = t(calibrationMessage)
+  if (import.meta.env.DEV) calibrationStatus.textContent = t(calibrationMessage)
   if (mode === 'demo') showDemoInstructions()
   showPointingPattern()
   if (pointingPractice) {
@@ -1528,6 +1560,7 @@ window.addEventListener('pagehide', () => stop())
 window.addEventListener('pageshow', event => {
   if (event.persisted) startDemo()
 })
+prepareCostume(resolveCharacter(character.value, language))
 startDemo()
 autoDemo = !matchMedia('(prefers-reduced-motion: reduce)').matches
 requestAnimationFrame(frame)

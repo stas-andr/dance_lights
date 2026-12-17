@@ -895,3 +895,68 @@ body.filming:has(#format-bar:not([hidden])) #framing-status { bottom: calc(var(-
   body { --format-height: 52px; }
   .preview-scenes { flex-basis: auto; margin-right: 10px; }
 }
+
+/* The mobile dialog borrows the two existing practice canvases. */
+.lesson-bar, #lesson-feedback, #lesson-action, #lesson-meter { display: none; }
+#lesson {
+  margin: 0; padding: 0; border: none; width: 100%; max-width: none;
+  height: 100dvh; max-height: none; background: #10162e; color: #fff9ed;
+}
+#lesson #practice-guide {
+  position: static; display: flex; width: 100%; height: 100%; max-height: none;
+  border: none; border-radius: 0; text-align: center; align-items: center; overflow-x: hidden;
+  padding: max(12px, env(safe-area-inset-top)) 0 max(16px, env(safe-area-inset-bottom));
+  background: linear-gradient(#0d1835, #0d1835b0 32%, #17214925 56%, #10162e 81%),
+    url('/winter-village.webp') 27% center / cover;
+}
+#lesson .lesson-bar {
+  display: grid; place-items: center; height: 44px; color: #ffda90; font-weight: 700;
+}
+#lesson #practice-close, #lesson #lesson-sound {
+  position: absolute; inset: max(12px, env(safe-area-inset-top)) 16px auto auto;
+  width: 44px; height: 44px; border-radius: 50%; border: none; background: #ffffff18;
+  color: white; padding: 0; font-size: 28px; line-height: 1;
+}
+#lesson #practice-close { right: auto; left: 16px; }
+#lesson-sound[aria-pressed=true] .sound-off, #lesson-sound[aria-pressed=false] .sound-on,
+#lesson .practice-label, #lesson #practice-status, #lesson #practice-next { display: none; }
+#lesson .practice-heading { display: contents; }
+#lesson #practice-lights { width: min(100%, 54dvh); }
+#lesson h2 {
+  order: 1; font: 800 clamp(27px, min(9vw, 5.6dvh), 44px)/1.12 system-ui;
+  letter-spacing: -.025em; text-wrap: balance; padding: 0 12px; margin: 1dvh 0;
+}
+#lesson #practice-pose {
+  order: 2; flex: 1 1 0; min-height: 110px; max-height: none;
+  object-fit: contain; background: none; width: 100%; transform: scale(-1.16, 1.16);
+}
+#lesson #practice-hint, #lesson #practice-status {
+  order: 3; margin: 8px 0 16px; padding: 0 18px; max-width: 32em;
+  text-wrap: balance; font: 600 clamp(16px, 2.3dvh, 21px)/1.3 system-ui;
+}
+#lesson #lesson-action, #lesson[data-state=finished] #practice-next {
+  display: block; order: 6; width: min(90%, 420px); border: none; border-radius: 24px;
+  background: #ffda90; color: #171d32; min-height: 52px; font: bold 20px system-ui;
+}
+#lesson:is([data-state=active],[data-state=finished]) :is(#practice-hint,#lesson-action) { display: none; }
+#lesson[data-state=active] #lesson-feedback {
+  display: block; order: 3; color: #90f5ce; font: 800 clamp(26px, 4.3dvh, 38px) system-ui;
+}
+#lesson[data-state=active] #lesson-meter { display: flex; order: 4; gap: 8px; margin: 10px; }
+#lesson-meter i { width: 74px; height: 9px; border-radius: 8px; background: #394668; }
+#lesson-meter .done { background: #90f5ce; }
+#lesson[data-state=active] #practice-next {
+  display: block; order: 5; background: transparent; border: none;
+  color: #cdd8f1; font: 600 16px system-ui; min-height: 44px;
+}
+#lesson[data-state=finished] #practice-status { display: block; }
+#lesson[data-state=finished] h2 { margin-top: 24dvh; }
+@media (orientation: landscape) and (max-height: 540px) {
+  #lesson #practice-guide { padding-left: 43%; padding-bottom: 8px; }
+  #lesson #practice-pose { position: absolute; left: 0; top: 15%; width: 43%; height: 82%; transform: scaleX(-1); }
+  #lesson #practice-hint { margin: 4px 0 8px; }
+  #lesson h2 { font-size: 23px; }
+  #lesson #practice-lights { width: 55%; }
+}
+
+header #help-menu :is(#mode-heading, #effect-options) { display: none; }

@@ -1,0 +1,31 @@
+<section class="settings-section">
+  <h2 data-translate>Developer tools</h2>
+  <button id="preview-formats" data-translate>Preview formats</button>
+  <h2 data-translate>15-second video</h2>
+  <div class="settings-toggles">
+    <button id="linkedin" data-translate>Record 4:5 (LinkedIn)</button>
+    <button id="portrait" data-translate>Record 9:16</button>
+    <button id="landscape" data-translate>Record 16:9</button>
+  </div>
+  <label for="bulb-count" data-translate>Number of bulbs</label>
+  <select id="bulb-count"></select>
+      <label for="hat-height" data-translate>Hat height</label>
+  <input id="hat-height" type="range" min="-5" max="20" step="1" value="10">
+  <div class="range-ends" aria-hidden="true"><span data-translate>Lower</span><span data-translate>Higher</span></div>
+  <div>
+    <label for="sensitivity" data-translate>Gesture sensitivity</label>
+    <output id="sensitivity-value" for="sensitivity">100%</output>
+    <input id="sensitivity" type="range" min="0.7" max="1.6" step="0.05" value="1" aria-valuetext="100%">
+  </div>
+  <button id="calibrate" aria-controls="calibration" aria-expanded="false" data-translate>Calibrate left / right</button>
+  <p id="calibration-status" class="hint" role="status"></p>
+  <div id="calibration" hidden>
+    <p data-translate>Choose the side of the first LED as seen from where you dance.</p>
+    <p class="hint" data-translate>The simulator highlights the first LED on the selected side.</p>
+    <div class="buttons">
+      <button id="calibrate-left" data-translate>Left</button>
+      <button id="calibrate-right" data-translate>Right</button>
+      <button id="calibrate-cancel" data-translate>Cancel</button>
+    </div>
+  </div>
+</section>

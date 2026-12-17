@@ -45,14 +45,8 @@
         <summary aria-label="Settings" title="Settings">⚙</summary>
         <div class="settings-popover">
           <div class="settings-section">
-            <button id="preview-formats" data-translate>Preview formats</button>
-            <h2 data-translate>15-second video</h2>
-            <div class="settings-toggles">
-              <button id="linkedin" data-translate>Record 4:5 (LinkedIn)</button>
-              <button id="portrait" data-translate>Record 9:16</button>
-              <button id="landscape" data-translate>Record 16:9</button>
-            </div>
-            <p id="record-note" class="hint" data-translate>Silent clip without controls. Tap to finish early.</p>
+            <button id="record-video" data-translate>Record video</button>
+            <p id="record-note" class="hint" data-translate>15 seconds without sound or controls. Tap to finish early.</p>
           </div>
           <fieldset id="language" class="language-picker">
             <legend data-translate>Language</legend>
@@ -63,13 +57,6 @@
             </div>
           </fieldset>
           <div class="settings-section">
-            <h2 data-translate>Appearance</h2>
-            <div class="settings-toggles">
-              <button id="theme" type="button" aria-pressed="true" data-translate>Light theme</button>
-              <button id="camera-tree" type="button" aria-pressed="true" data-translate>Virtual tree</button>
-            </div>
-            <label for="bulb-count" data-translate>Number of bulbs</label>
-            <select id="bulb-count"></select>
             <label for="demo-character" data-translate>Character</label>
             <select id="demo-character">
               <option value="auto" data-translate>Automatic (app language)</option>
@@ -77,44 +64,9 @@
               <option value="ded-moroz" data-translate>Ded Moroz</option>
               <option value="snow-maiden" data-translate>Snow Maiden</option>
             </select>
-            <div class="settings-columns">
-              <div>
-                <label for="hat-color" data-translate>Hat color</label>
-                <select id="hat-color">
-                  <option value="red" data-translate>Red</option>
-                  <option value="blue" data-translate>Ice blue</option>
-                  <option value="green" data-translate>Evergreen</option>
-                  <option value="purple" data-translate>Plum</option>
-                </select>
-              </div>
-              <div>
-                <label for="hat-height" data-translate>Hat height</label>
-                <input id="hat-height" type="range" min="-5" max="20" step="1" value="10">
-                <div class="range-ends" aria-hidden="true"><span data-translate>Lower</span><span data-translate>Higher</span></div>
-              </div>
-            </div>
-          </div>
-          <div class="settings-section">
-            <h2 data-translate>Lights and gestures</h2>
             <div>
               <label for="brightness" data-translate>Brightness</label>
               <input id="brightness" type="range" min="0.1" max="1" step="0.05" value="0.65">
-            </div>
-            <div>
-              <label for="sensitivity" data-translate>Gesture sensitivity</label>
-              <output id="sensitivity-value" for="sensitivity">100%</output>
-              <input id="sensitivity" type="range" min="0.7" max="1.6" step="0.05" value="1" aria-valuetext="100%">
-            </div>
-            <button id="calibrate" aria-controls="calibration" aria-expanded="false" data-translate>Calibrate left / right</button>
-            <p id="calibration-status" class="hint" role="status"></p>
-            <div id="calibration" hidden>
-              <p data-translate>Choose the side of the first LED as seen from where you dance.</p>
-              <p class="hint" data-translate>The simulator highlights the first LED on the selected side.</p>
-              <div class="buttons">
-                <button id="calibrate-left" data-translate>Left</button>
-                <button id="calibrate-right" data-translate>Right</button>
-                <button id="calibrate-cancel" data-translate>Cancel</button>
-              </div>
             </div>
           </div>
         </div>
@@ -143,6 +95,16 @@
           </div>
           <aside id="practice-guide" aria-label="Follow the demo" hidden>
             <button id="practice-close" type="button" aria-label="Close guide" title="Close guide">×</button>
+            <div class="lesson-bar">
+              <span id="lesson-count"></span>
+              <button type="button" id="lesson-sound" aria-pressed="false">
+                <svg viewBox="0 0 24 24" width="23" height="23" fill="currentColor" aria-hidden="true">
+                  <path d="M2 9h4l6-5v16l-6-5H2Z"/>
+                  <path class="sound-on" fill="none" stroke="currentColor" stroke-width="2" d="M15 8q4 4 0 8M18 4q8 8 0 16"/>
+                  <path class="sound-off" stroke="currentColor" stroke-width="2" d="m15 9 6 6m0-6-6 6"/>
+                </svg>
+              </button>
+            </div>
             <div class="practice-heading">
               <div class="practice-label" data-translate>Tutorial · Follow along</div>
               <h2 id="practice-title"></h2>
@@ -150,6 +112,9 @@
             </div>
             <canvas id="practice-lights" width="640" height="72" aria-label="Example garland" hidden></canvas>
             <canvas id="practice-pose" width="640" height="480" aria-label="Gesture demonstration" aria-describedby="practice-hint"></canvas>
+            <div id="lesson-feedback" role="status"></div>
+            <div id="lesson-meter" aria-hidden="true"><i></i><i></i></div>
+            <button id="lesson-action" type="button"></button>
             <p id="practice-status" role="status"></p>
             <button id="practice-next" type="button">Skip gesture</button>
           </aside>
@@ -179,22 +144,11 @@
     </div>
   </main>
   <div id="framing-status" role="status"></div>
-  <div id="format-bar" hidden>
-    <div class="preview-scenes">
-      <button id="preview-camera" data-translate>Camera · Winter scene</button>
-      <button id="preview-winter" data-translate hidden>Winter scene</button>
-      <button id="preview-character" data-translate hidden>Character</button>
-    </div>
-    <button data-format="auto" data-translate>Auto</button>
-    <button data-format="linkedin">4:5</button>
-    <button data-format="portrait">9:16</button>
-    <button data-format="landscape">16:9</button>
-    <button id="exit-format" data-translate>Close</button>
-  </div>
   <dialog id="clip">
     <video controls playsinline></video>
     <form method="dialog"><a data-translate>Download video</a><button type="button" hidden id="share-clip" data-translate>Share</button><button data-translate>Close</button></form>
   </dialog>
   <script type="module" src="/src/main.ts"></script>
+  <dialog id="lesson" aria-labelledby="practice-title"></dialog>
 </body>
 </html>

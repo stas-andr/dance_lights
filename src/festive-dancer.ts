@@ -1,10 +1,8 @@
 import type { Point } from './motion'
 
 const moroz = new Image()
-moroz.src = new URL('ded-moroz.webp', document.baseURI).href
 
 const santa = new Image()
-santa.src = new URL('santa.webp', document.baseURI).href
 
 // Bake the flared silhouette once. The upper and lower sections meet at the hips.
 let coatTexture: HTMLCanvasElement | undefined
@@ -47,7 +45,16 @@ function santaCoat() {
   return redCoat = sheet
 }
 
-export function drawFestiveDancer(context: CanvasRenderingContext2D, points: Point[], costume: 'santa' | 'ded-moroz' | 'snow-maiden') {
+type Costume = 'santa' | 'ded-moroz' | 'snow-maiden'
+
+export function prepareCostume(costume: Costume) {
+  if (costume === 'snow-maiden') return
+  const sprite = costume === 'santa' ? santa : moroz
+  if (!sprite.src) sprite.src = new URL(costume + '.webp', document.baseURI).href
+  return sprite
+}
+
+export function drawFestiveDancer(context: CanvasRenderingContext2D, points: Point[], costume: Costume) {
   const { width, height } = context.canvas
   context.clearRect(0, 0, width, height)
   const joint = (index: number) => ({ x: points[index].x * width, y: points[index].y * height })
@@ -84,8 +91,10 @@ export function drawFestiveDancer(context: CanvasRenderingContext2D, points: Poi
     context.stroke()
   }
 
-  const sprite = russian ? moroz : santa
-  if (!maiden && sprite.complete && sprite.naturalWidth) {
+  const sprite = prepareCostume(costume)
+  // Only fall back to the drawn costume if the image actually failed to load.
+  if (sprite && !sprite.complete) return
+  if (sprite?.naturalWidth) {
     const shoulderY = (left.y + right.y) / 2
     const hem = (joint(27).y + joint(28).y) / 2 + scale * 0.12
     const coatTop = shoulderY - scale * 0.14
@@ -167,7 +176,7 @@ export function drawFestiveDancer(context: CanvasRenderingContext2D, points: Poi
       context.translate(start.x, start.y)
       context.rotate(Math.atan2(start.x - end.x, end.y - start.y))
       if (from % 2 === 0) context.scale(-1, 1)
-      context.drawImage(russian ? sprite : santaCoat(), mitten ? 805 : russian ? 190 : 164, russian ? 648 : 642,
+      context.drawImage(russian ? moroz : santaCoat(), mitten ? 805 : russian ? 190 : 164, russian ? 648 : 642,
         mitten || russian ? 256 : 290, russian ? 610 : 616,
         -thickness / 2, -scale * 0.17, thickness, length + scale * 0.32)
       context.restore()

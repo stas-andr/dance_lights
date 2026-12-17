@@ -127,7 +127,7 @@ export function setupRecording(t: (label: string) => string, begin: () => void) 
   type Format = keyof typeof formats
   const bar = document.getElementById('format-bar')!
   const shell = document.querySelector<HTMLElement>('.app-shell')!
-  const options = [...bar.querySelectorAll<HTMLButtonElement>('[data-format]')]
+  const options = [...document.querySelectorAll<HTMLButtonElement>('#format-bar [data-format]')]
   type Selection = Format | 'auto'
   const landscape = window.matchMedia('(orientation: landscape)')
   let selected: Selection = window.matchMedia('(pointer: coarse)').matches ? 'auto' : 'linkedin'
@@ -135,9 +135,12 @@ export function setupRecording(t: (label: string) => string, begin: () => void) 
     resize(selected === 'auto' ? (landscape.matches ? 'landscape' : 'portrait') : selected)
     for (const button of options) button.setAttribute('aria-pressed', String(button.dataset.format === selected))
   }
-  landscape.addEventListener('change', () => {
-    if (!bar.hidden && selected === 'auto') applyPreview()
-  })
+  if (import.meta.env.DEV) {
+    landscape.addEventListener('change', () => {
+      if (!bar.hidden && selected === 'auto') applyPreview()
+    })
+  }
+
   function resize(format: Format) {
     const [width, height] = formats[format]
     canvas.width = width
@@ -145,11 +148,14 @@ export function setupRecording(t: (label: string) => string, begin: () => void) 
     scene.style.setProperty('--clip-width', width+'px')
     scene.style.setProperty('--clip-height', height+'px')
   }
-  for (const button of options) button.onclick = () => {
-    selected = button.dataset.format as Selection
-    applyPreview()
+  if (import.meta.env.DEV) {
+    for (const button of options) button.onclick = () => {
+      selected = button.dataset.format as Selection
+      applyPreview()
+    }
+    document.getElementById('exit-format')!.onclick = () => finish()
   }
-  document.getElementById('exit-format')!.onclick = () => finish()
+
   function fail(previewOnly = false) {
     document.querySelector<HTMLDetailsElement>('#settings-menu')!.open = true
     note.textContent = t(previewOnly ? 'Preview unavailable' : 'Recording unavailable')
@@ -167,7 +173,7 @@ export function setupRecording(t: (label: string) => string, begin: () => void) 
       stream?.getTracks().forEach(track=>track.stop())
       document.body.classList.remove('filming')
       canvas.onclick = null
-      bar.hidden = true
+      if (previewOnly) bar.hidden = true
       shell.inert = false
       canvas.remove()
       active = false
@@ -242,10 +248,14 @@ export function setupRecording(t: (label: string) => string, begin: () => void) 
       fail(previewOnly)
     }
   }
-  document.getElementById('preview-formats')!.onclick = () => show()
-  for (const format of Object.keys(formats) as Format[]) {
-    document.getElementById(format)!.onclick = () => show(format)
+  document.getElementById('record-video')!.onclick = () => show(landscape.matches ? 'landscape' : 'portrait')
+  if (import.meta.env.DEV) {
+    document.getElementById('preview-formats')!.onclick = () => show()
+    for (const format of Object.keys(formats) as Format[]) {
+      document.getElementById(format)!.onclick = () => show(format)
+    }
   }
+
   window.addEventListener('keydown', e => { if (e.key === 'Escape') finish() })
   document.addEventListener('visibilitychange', () => { if (document.hidden) finish() })
   return () => finish()
