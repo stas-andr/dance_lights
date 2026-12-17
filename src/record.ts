@@ -128,25 +128,34 @@ export function setupRecording(t: (label: string) => string, begin: () => void) 
   const bar = document.getElementById('format-bar')!
   const shell = document.querySelector<HTMLElement>('.app-shell')!
   const options = [...bar.querySelectorAll<HTMLButtonElement>('[data-format]')]
-  let selected: Format = 'linkedin'
+  type Selection = Format | 'auto'
+  const landscape = window.matchMedia('(orientation: landscape)')
+  let selected: Selection = window.matchMedia('(pointer: coarse)').matches ? 'auto' : 'linkedin'
+  function applyPreview() {
+    resize(selected === 'auto' ? (landscape.matches ? 'landscape' : 'portrait') : selected)
+    for (const button of options) button.setAttribute('aria-pressed', String(button.dataset.format === selected))
+  }
+  landscape.addEventListener('change', () => {
+    if (!bar.hidden && selected === 'auto') applyPreview()
+  })
   function resize(format: Format) {
     const [width, height] = formats[format]
     canvas.width = width
     canvas.height = height
     scene.style.setProperty('--clip-width', width+'px')
     scene.style.setProperty('--clip-height', height+'px')
-    for (const button of options) button.setAttribute('aria-pressed', String(button.dataset.format === format))
   }
   for (const button of options) button.onclick = () => {
-    selected = button.dataset.format as Format
-    resize(selected)
+    selected = button.dataset.format as Selection
+    applyPreview()
   }
   document.getElementById('exit-format')!.onclick = () => finish()
   function fail(previewOnly = false) {
     document.querySelector<HTMLDetailsElement>('#settings-menu')!.open = true
     note.textContent = t(previewOnly ? 'Preview unavailable' : 'Recording unavailable')
   }
-  async function show(format: Format, previewOnly = false) {
+  async function show(format?: Format) {
+    const previewOnly = format === undefined
     if (active) return
     active = true
     let stream: MediaStream | undefined
@@ -167,7 +176,8 @@ export function setupRecording(t: (label: string) => string, begin: () => void) 
     try {
       if (!previewOnly && (!window.MediaRecorder || !canvas.captureStream)) throw Error()
       await Promise.all([background,decor,sleigh,horses].map(image=>image.decode()))
-      resize(format)
+      if (previewOnly) applyPreview()
+      else resize(format)
       document.querySelector<HTMLDetailsElement>('#settings-menu')!.open = false
       shell.inert = true
       document.body.classList.add('filming')
@@ -179,7 +189,7 @@ export function setupRecording(t: (label: string) => string, begin: () => void) 
       if (previewOnly) {
         finish = cleanup
         bar.hidden = false
-        options.find(button => button.dataset.format === format)?.focus()
+        options.find(button => button.dataset.format === selected)?.focus()
         const render = (now: number) => {
           try {
             paint(now)
@@ -232,7 +242,7 @@ export function setupRecording(t: (label: string) => string, begin: () => void) 
       fail(previewOnly)
     }
   }
-  document.getElementById('preview-formats')!.onclick = () => show(selected, true)
+  document.getElementById('preview-formats')!.onclick = () => show()
   for (const format of Object.keys(formats) as Format[]) {
     document.getElementById(format)!.onclick = () => show(format)
   }
