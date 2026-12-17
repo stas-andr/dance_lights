@@ -31,7 +31,7 @@ Pointing is the default camera mode. Open **?** beside the gear to see the curre
 
 **Gesture sensitivity** adjusts the detection thresholds. Start at 100% and raise it for smaller movements. The app remembers the setting in the browser.
 
-For phone testing, serve the production build over HTTPS. A plain HTTP URL on a laptop's Wi-Fi address does not provide the camera's secure context. Run `npm run build` and publish the contents of `dist/` to a static HTTPS host such as GitHub Pages. The build uses relative asset paths for project sites.
+For phone testing, serve the production build over HTTPS. A plain HTTP URL on a laptop's Wi-Fi address does not provide the camera's secure context. In GitHub Settings → Pages, set Source to GitHub Actions once. Each push to `main` runs the tests, builds the site and publishes `dist/` if both steps succeed. To retry manually, select Actions → Deploy Dance Lights → Run workflow on `main`. The build uses relative asset paths for project sites.
 
 Select **Calibrate left / right** to choose where the first LED is from the dancer's position. The simulator displays the LEDs in that orientation so the visible effects follow the gestures. The browser remembers the choice.
 
