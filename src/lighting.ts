@@ -206,8 +206,8 @@ export const initialRenderedBrightness = { dimmer: initialDimmer, left: 0, right
 export type RenderedBrightness = typeof initialRenderedBrightness
 
 export function stepRenderedBrightness(state: RenderedBrightness, dimmer: number, hands: RaisedHands | undefined, elapsed: number) {
-  const blend = 1 - Math.exp(-elapsed / 135)
-  const follow = (current: number, target: number) => current + (target - current) * blend
+  const follow = (current: number, target: number) =>
+    current + (target - current) * (1 - Math.exp(-elapsed / (target > current ? 55 : 135)))
   return {
     dimmer: state.dimmer + (dimmer - state.dimmer) * (1 - Math.exp(-elapsed / 85)),
     left: follow(state.left, hands === 'left' || hands === 'both' ? 1 : 0),

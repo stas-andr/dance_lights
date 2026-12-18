@@ -185,3 +185,17 @@ it('preserves white and solid bulbs', () => {
   assert.equal(paletteHue(3, 1), null)
   assert.notEqual(paletteHue(0, 0), paletteHue(0, 1))
 })
+
+it('lights a fresh pointer or ribbon within 66 ms and fades smoothly on release', () => {
+  for (const pattern of ['steady', 'span'] as const) {
+    for (const steps of [1, 2, 4]) {
+      let levels = Array<number>(19).fill(0)
+      for (let i = 0; i < steps; i++)
+        levels = stepPointingLights(levels, pattern === 'span' ? [4, 12] : [8], 66 / steps, pattern)
+      assert(levels[8] > .9 && levels[8] < 1)
+      assert.equal(levels[0], 0)
+      const released = stepPointingLights(levels, [], 50, pattern)
+      assert(released[8] > .4 && released[8] < .55)
+    }
+  }
+})

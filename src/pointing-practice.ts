@@ -15,16 +15,12 @@ export const pointingLessons = [
   { goal: 'effect', pattern: 'steady', title: 'Clap overhead to switch effects',
     hint: 'Raise both hands above your head, clap once and spread them apart.' },
 ] as const
-const twoHands = { ...pointingLessons[1], pattern: 'steady', title: 'Aim with both hands',
-  hint: 'Point with both hands, spread them apart, then lower them.' } as const
-const fromEdge = { ...pointingLessons[0], pattern: 'span', title: 'Pull light from the opposite end',
-  hint: 'Move one hand sideways to stretch the ribbon, then lower it.' } as const
 
 export const pointingTutorials = {
-  steady: [pointingLessons[0], twoHands, pointingLessons[2], pointingLessons[3]],
-  span: [pointingLessons[1], fromEdge],
+  steady: pointingLessons[0],
+  span: pointingLessons[1],
 } as const
-export type PointingLesson = (typeof pointingTutorials)[keyof typeof pointingTutorials][number]
+export type PointingLesson = typeof pointingLessons[number]
 
 export class PointingPractice {
   static readonly target = 2
@@ -82,7 +78,7 @@ function progress(time: number, start: number, duration: number) {
   return fraction * fraction * (3 - 2 * fraction)
 }
 
-function guidePose(lesson: PointingLesson, time: number): Point[] {
+function guidePose(lesson: PointingLesson, time: number, twoPointers: boolean): Point[] {
   const pose = lesson.goal === 'color' ? gesturePose('double-clap', Math.max(0, time - 450)) : demoPose(125)
   const place = (index: number, x: number, y: number) => { pose[index] = { x, y, visibility: 1 } }
   for (const [side, sign] of [[0, -1], [1, 1]] as const) {
@@ -103,6 +99,18 @@ function guidePose(lesson: PointingLesson, time: number): Point[] {
     const lift = lesson.goal === 'color' ? progress(time, 2750, 320) - progress(time, 3630, 280)
       : lesson.goal === 'effect' ? progress(time, 1820, 330) - progress(time, 3550, 320)
       : progress(time, 350, 340) - progress(time, 3340, 320)
+    if (twoPointers) {
+      // Sweep separate halves with a slight delay so this reads differently from stretching a ribbon.
+      const local = time - side * 220
+      const outward = progress(local, 680, 760) - progress(local, 1820, 940)
+      const target = 0.5 + sign * (0.13 + 0.245 * outward)
+      const x = elbow.x + sign * (0.035 + 0.028 * outward) * lift
+      const y = elbow.y - (0.09 + 0.075 * outward) * lift
+      place(13 + side, x, y)
+      place(15 + side, wrist.x + (x + (target - x) * 0.56 - wrist.x) * lift,
+        wrist.y + (y + (0.08 - y) * 0.56 - wrist.y) * lift)
+      continue
+    }
     if (side === 1 && lesson.goal !== 'span') continue
     const sweep = progress(time, 950, 650) - progress(time, 2350, 620)
     const target = lesson.goal === 'span' ? 0.5 + sign * (0.095 + 0.29 * sweep) : 0.66 - 0.48 * sweep
@@ -115,14 +123,14 @@ function guidePose(lesson: PointingLesson, time: number): Point[] {
 }
 
 export function pointingPracticeFrames(lesson: PointingLesson, pattern: typeof initialPointingControls.pattern = lesson.pattern,
-  colorIndex = 0, dancing = false) {
+  colorIndex = 0, dancing = false, twoPointers = false) {
   const tracker = new MotionTracker({ shoulderSteps: false })
   let controls: typeof initialPointingControls = { ...initialPointingControls, pattern, dancing,
     color: { ...initialPointingControls.color, index: colorIndex } }
   let lights = Array<number>(ledCount).fill(0)
   return Array.from({ length: 80 }, (_, frame) => {
     const time = frame * frameMs
-    const pose = guidePose(lesson, time)
+    const pose = guidePose(lesson, time, twoPointers)
     const sample = tracker.update(pose, time, 4 / 3)
     const next = stepPointingControls(controls, pose, Boolean(sample.clap), time, 4 / 3)
     const patternChanged = next.dancing !== controls.dancing || next.pattern !== controls.pattern

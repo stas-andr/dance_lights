@@ -164,3 +164,11 @@ it('moves the waiting highlight along the garland without blackouts or jumps', (
     assert.ok(Math.abs(waitingLight(x, 0, false) - waitingLight(x, 3600, false)) < 1e-10)
   }
 })
+
+it('brightens a confirmed hand quickly while retaining a gradual release', () => {
+  const up = stepRenderedBrightness(initialRenderedBrightness, 0.8, 'left', 130)
+  assert(up.left > .9)
+  assert.equal(up.right, 0)
+  const down = stepRenderedBrightness(up, 0.8, undefined, 100)
+  assert(down.left > .4 && down.left < .5)
+})

@@ -53,14 +53,18 @@ function rippleLevel(index: number, centers: number[], bulbCount: number, effect
 
 export function stepPointingLights(previous: number[], centers: number[], elapsed: number,
   pattern: PointingPattern = 'steady', effectTime = 0, singleHand?: HandSide) {
+  // Fast attack, shorter trails while aiming, and a soft fade when the arms drop.
+  const aimBlend = (level: number, target: number) =>
+    followTarget(level, target, elapsed, target > level ? 26 : centers.length ? 48 : 75)
   if (pattern === 'span' && centers.length) {
     const [first, second = singleHand === 'left' ? previous.length - 1 : 0] = centers
     const start = Math.min(first, second)
     const end = Math.max(first, second)
-    return previous.map((level, index) => followTarget(level, index >= start && index <= end ? 1 : 0, elapsed, 75))
+    return previous.map((level, index) => aimBlend(level, index >= start && index <= end ? 1 : 0))
   }
   return previous.map((level, index) => {
     const aimed = centers.some(center => Math.abs(index - center) <= 1) ? 1 : 0
+    if (pattern === 'steady') return aimBlend(level, aimed)
     const target = pattern === 'ripple' && centers.length
       ? Math.max(aimed * 0.38, rippleLevel(index, centers, previous.length, effectTime)) : aimed
     // Spark follows the current aim quickly and leaves a fading trace behind it.

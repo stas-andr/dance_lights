@@ -65,7 +65,7 @@ export class Magic {
     if (hip && time - this.hop > 350) this.hop = time
   }
 
-  draw(time: number, subject: HTMLCanvasElement, bottom: boolean, pattern: PointingPattern | undefined, hue: number) {
+  draw(time: number, subject: HTMLCanvasElement, bottom: boolean, pattern: PointingPattern | undefined, hue: number, handEffects: boolean) {
     const canvas = this.canvas
     const c = this.ctx
     if (time < this.nextFrame) return
@@ -75,7 +75,8 @@ export class Magic {
     if (!still && hop < 1) {
       this.snowman.style.transform = 'translateY(' + (-18 * Math.sin(hop * Math.PI)) + '%)'
     } else if (this.snowman.style.transform) this.snowman.style.transform = ''
-    const active = pattern || (!still && (time - this.burst < 640 || time - this.wave < 550 || time % 8700 < 1100))
+    const active = (handEffects && pattern) || (!still &&
+      ((handEffects && time - this.burst < 640) || time - this.wave < 550 || time % 8700 < 1100))
     const area = canvas.getBoundingClientRect()
     const { width: w, height: h } = area
     if (!w || !h) return
@@ -111,7 +112,7 @@ export class Magic {
     }
     c.save()
     c.globalCompositeOperation = 'lighter'
-    if (pattern) {
+    if (handEffects && pattern) {
       for (const { i } of handTargets(this.raw, pattern, subject.id === 'avatar')) {
         if (!this.hands[i]) continue
         const a = position(this.hands[i])
@@ -121,7 +122,7 @@ export class Magic {
     }
     if (!still) {
       const age = (time-this.burst)/640
-      if (age < 1 && this.hands[15] && this.hands[16]) {
+      if (handEffects && age < 1 && this.hands[15] && this.hands[16]) {
         const a = position(this.hands[15]), b = position(this.hands[16])
         for (let i=0;i<36;i++) {
           const distance = (1-(1-age)**3)*(30+i%7*10)

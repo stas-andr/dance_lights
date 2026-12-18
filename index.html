@@ -1,18 +1,16 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" content="#09162e">
   <title data-translate>Dance Lights · Control a virtual light string with your camera</title>
 </head>
 <body>
   <main class="app-shell">
     <header>
-      <div>
-        <h1>Dance <span>Lights</span></h1>
-        <p data-translate>Holiday magic in your hands</p>
-      </div>
+      <h1>Dance <span>Lights</span></h1>
+      <div id="demo-modes" role="group" aria-label="Light controls"></div>
       <div class="header-actions">
         <button id="view-switch" type="button" hidden></button>
         <button id="preview-switch" type="button" hidden></button>
@@ -105,6 +103,7 @@
                 </svg>
               </button>
             </div>
+            <div id="lesson-modes" role="group" aria-label="Light controls"></div>
             <div class="practice-heading">
               <div class="practice-label" data-translate>Tutorial · Follow along</div>
               <h2 id="practice-title"></h2>
@@ -112,18 +111,20 @@
             </div>
             <canvas id="practice-lights" width="640" height="72" aria-label="Example garland" hidden></canvas>
             <canvas id="practice-pose" width="640" height="480" aria-label="Gesture demonstration" aria-describedby="practice-hint"></canvas>
+            <strong id="lesson-phase" role="status"></strong>
+            <canvas id="lesson-camera" aria-label="Camera preview"></canvas>
             <div id="lesson-feedback" role="status"></div>
             <div id="lesson-meter" aria-hidden="true"><i></i><i></i></div>
             <button id="lesson-action" type="button"></button>
             <p id="practice-status" role="status"></p>
             <button id="practice-next" type="button">Skip gesture</button>
+            <span id="clap-hint" hidden data-translate>Or clap once at chest level</span>
           </aside>
         </div>
     </section>
     <div class="controls-panel">
       <section aria-label="Camera and demo">
         <div id="demo-controls" hidden>
-          <div id="demo-modes" role="group" aria-label="Light controls"></div>
           <div id="demo-arrows">
             <button id="demo-prev" type="button" aria-label="Previous demo movement">‹</button>
             <div class="demo-caption" aria-live="polite">
@@ -136,7 +137,7 @@
         <div class="mode-group"><div id="active-mode" role="status" hidden></div></div>
         <p id="pointing-feedback" role="status" hidden></p>
         <div class="buttons">
-          <button id="camera" data-translate>Try it yourself</button>
+          <button id="camera" data-translate>Start with camera</button>
           <button id="stop" hidden>Stop</button>
         </div>
         <p class="hint" id="status" role="status"></p>

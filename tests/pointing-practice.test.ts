@@ -51,16 +51,21 @@ it('shows one overhead effect change without changing color', () => {
   assert(frames.every(frame => !frame.colorChanged))
 })
 
-it('keeps each tutorial in the selected mode and accepts its own example gestures', () => {
-  for (const [mode, lessons] of Object.entries(pointingTutorials)) {
-    for (const lesson of lessons) {
-      assert.equal(lesson.pattern, mode)
-      const practice = new PointingPractice(lesson)
-      const frames = pointingPracticeFrames(lesson)
-      for (let pass = 1; pass <= 2; pass++) {
-        for (const f of frames) practice.advance(f.aim, f.colorChanged, f.patternChanged)
-        assert.equal(practice.repetitions, pass, lesson.title)
-      }
-    }
+it('teaches only one-hand aiming and two-hand stretching', () => {
+  assert.deepEqual(pointingTutorials, { steady: pointingLessons[0], span: pointingLessons[1] })
+  assert.equal(pointingTutorials.steady.goal, 'aim')
+  assert.equal(pointingTutorials.span.goal, 'span')
+  for (const [mode, lesson] of Object.entries(pointingTutorials)) assert.equal(lesson.pattern, mode)
+})
+
+it('shows a single mode switch for the overhead clap in every starting mode', () => {
+  for (const [pattern, dancing, expected] of [
+    ['steady', false, 'span'], ['span', false, 'span'], ['steady', true, 'steady'],
+  ] as const) {
+    const frames = pointingPracticeFrames(pointingLessons[3], pattern, 0, dancing)
+    const changes = frames.filter(frame => frame.patternChanged)
+    assert.equal(changes.length, 1)
+    assert.equal(changes[0].pattern, expected)
+    assert.ok(frames.every(frame => !frame.colorChanged))
   }
 })

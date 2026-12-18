@@ -1,12 +1,12 @@
 import devSettings from './dev-settings.html?raw'
 import devFormats from './dev-formats.html?raw'
-import { mobileLesson } from './mobile-lesson'
+import { createLesson } from './mobile-lesson'
 import { garlandLayout } from './garland'
 import { paintSky } from './portrait-sky'
 import { CameraPresence, waitingMessage, type CameraTask } from './presence'
 import { setupRecording } from './record'
 import { Magic } from './magic'
-import { makeShowcase, demoExamples, demoChapter, pointingExamples, type Effect } from './showcase'
+import { makeShowcase, demoPointingFrames, demoExamples, demoChapter, type Effect } from './showcase'
 import { WinterView } from './winter-view'
 import { AvatarPose } from './avatar'
 import { resolveCharacter, resolveLanguage, translate } from './language'
@@ -20,7 +20,7 @@ import { waitingLight, hipLightStrength, idleHipLights, stepHipLights, bulbHue, 
 import { idle, MotionTracker, type Point } from './motion'
 import { bodyOutlineVisibility, overlaySampleHeight, overlaySampleWidth, PoseOverlayStabilizer } from './pose-overlay'
 import { GesturePractice } from './practice'
-import { PointingPractice, pointingTutorials, pointingPracticeFrames } from './pointing-practice'
+import { PointingPractice, pointingTutorials, pointingLessons, pointingPracticeFrames, type PointingLesson } from './pointing-practice'
 import { initialPointingControls, initialPointingGesture, idlePointingAim, pointingAim, pointingColors, paletteHue, paletteSwatch, effectCycle,
   stepPointingColor, stepPointingControls, stepPointingLights } from './pointing'
 import './style.css'
@@ -65,7 +65,7 @@ const pointingHint = document.querySelector<HTMLElement>('#pointing-hint')!
 const pointingColorName = document.querySelector<HTMLElement>('#pointing-color-name')!
 const pointingColorSwatch = document.querySelector<HTMLElement>('#pointing-color-swatch')!
 const practiceGuide = document.querySelector<HTMLElement>('#practice-guide')!
-const lessonUI = mobileLesson(practiceGuide, t, () => language)
+const lessonUI = createLesson(practiceGuide, t, () => language)
 const practiceTitle = document.querySelector<HTMLHeadingElement>('#practice-title')!
 const practiceHint = document.querySelector<HTMLParagraphElement>('#practice-hint')!
 const practiceStatus = document.querySelector<HTMLParagraphElement>('#practice-status')!
@@ -116,6 +116,8 @@ if (import.meta.env.DEV) {
 }
 const availableGestures = { shoulderSteps: false }
 const tracker = new MotionTracker(availableGestures)
+// Preview movements must never count toward the next exercise.
+const confirmationTracker = new MotionTracker(availableGestures)
 
 // Keep the previously calibrated clap threshold in the demo.
 try {
@@ -203,7 +205,7 @@ function updateView() {
   viewSwitch.disabled = changingView || mode === 'loading'
   viewSwitch.textContent = t(views[(views.indexOf(view) + 1) % views.length])
   previewSwitch.hidden = !active
-  previewSwitch.textContent = previewEnabled ? '◉' : '○'
+  previewSwitch.textContent = t('Preview')
   previewSwitch.title = t(previewEnabled ? 'Hide preview' : 'Show preview')
   previewSwitch.setAttribute('aria-label', previewSwitch.title)
   previewSwitch.setAttribute('aria-pressed', String(previewEnabled))
@@ -222,6 +224,7 @@ async function selectView(next: typeof view) {
   try {
     await landmarker.setOptions({ outputSegmentationMasks: next === 'Winter scene' })
     if (request !== generation) return
+    detectorMasks = next === 'Winter scene'
     view = next
     magic.reset()
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -256,8 +259,55 @@ let generation = 0
 let cameraMessage = ''
 let calibrationMessage = ''
 let landmarker: PoseLandmarker | undefined
+// One detector per page. Warming it up never opens a camera or runs inference.
+let detector: Promise<PoseLandmarker> | undefined
+let detectorMasks = false
+
+async function createDetector(masks: boolean) {
+  const { FilesetResolver, PoseLandmarker } = await import('@mediapipe/tasks-vision')
+  const files = await FilesetResolver.forVisionTasks(new URL('wasm', document.baseURI).href)
+  return PoseLandmarker.createFromOptions(files, {
+    baseOptions: { modelAssetPath: new URL('models/pose_landmarker_lite.task', document.baseURI).href },
+    runningMode: 'VIDEO',
+    numPoses: 1,
+    outputSegmentationMasks: masks,
+  })
+}
+
+function prepareDetector() {
+  if (!detector) {
+    detectorMasks = view === 'Winter scene'
+    const loading = createDetector(detectorMasks)
+    detector = loading
+    // A failed background request can be retried when the user starts the camera.
+    void loading.catch(() => {
+      if (detector === loading) detector = undefined
+    })
+  }
+  return detector
+}
+
+function releaseDetector() {
+  const pending = detector
+  detector = undefined
+  void pending?.then(model => model.close(), () => {})
+}
 let motion = idle
-let lastVideoTime = -1
+// currentTime can advance between decoded camera frames. Consume each frame once,
+// dropping stale frames when inference is slower than the camera.
+let cameraFrame: number | undefined
+let cameraCallback: number | undefined
+let lastCameraFrame = -1
+
+function watchCameraFrames() {
+  if (typeof video.requestVideoFrameCallback !== 'function') return
+  cameraFrame = lastCameraFrame = 0
+  const onFrame: VideoFrameRequestCallback = (_, metadata) => {
+    cameraFrame = metadata.presentedFrames
+    cameraCallback = video.requestVideoFrameCallback(onFrame)
+  }
+  cameraCallback = video.requestVideoFrameCallback(onFrame)
+}
 let lastInference = -Infinity
 let glow = 0
 let drawnGlow = -1
@@ -279,12 +329,10 @@ let practiceAdvanceAt: number | undefined
 let practiceLessonsLeft = 0
 let lastFrame = 0
 let pointingPractice: PointingPractice | undefined
-let tutorial: (typeof pointingTutorials)[keyof typeof pointingTutorials] = pointingTutorials.steady
-let pointingLessonIndex = 0
+let lessonMode: Effect = 'steady'
+let modesLeft = 3
 let pointingGuideFrames: ReturnType<typeof pointingPracticeFrames> = []
 let pointingDemoFrames: ReturnType<typeof pointingPracticeFrames> = []
-let pointingDemoIndex = 0
-let pointingGuideStarted: number | undefined
 let aim = idlePointingAim
 let darkZones = Array<number>(ledCount).fill(0)
 let pointingLights = darkZones
@@ -390,6 +438,7 @@ function stop(message = '') {
   magic.reset()
   magic.hands = magic.raw = []
   generation++
+  if (changingView) releaseDetector()
   changingView = viewSwitch.disabled = false
   mode = 'idle'
   aim = idlePointingAim
@@ -411,7 +460,6 @@ function stop(message = '') {
   stream?.getTracks().forEach(track => track.stop())
   video.srcObject = null
   video.hidden = true
-  landmarker?.close()
   landmarker = undefined
   tracker.reset()
   poseOverlay.reset()
@@ -422,7 +470,9 @@ function stop(message = '') {
   shoulderLights = idleShoulderLights
   hipLights = idleHipLights
   drawnGlow = -1
-  lastVideoTime = -1
+  if (cameraCallback !== undefined) video.cancelVideoFrameCallback(cameraCallback)
+  cameraCallback = cameraFrame = undefined
+  lastCameraFrame = -1
   lastInference = -Infinity
   skeleton.clearRect(0, 0, pose.width, pose.height)
   showCameraMessage(message)
@@ -434,7 +484,7 @@ async function startCamera(teach = true) {
   if (mode === 'demo' && autoDemo) selectEffect(displayedEffect, displayedStep)
   stop()
   const request = generation
-  // Release the demo timeline before loading the pose model.
+  // Release the demo timeline while the camera is active.
   showcase = undefined
   demoFrames = undefined
   pointingDemoFrames = []
@@ -450,9 +500,10 @@ async function startCamera(teach = true) {
     if (!navigator.mediaDevices?.getUserMedia) {
       throw new Error('Camera access requires HTTPS or localhost.')
     }
+    const ready = prepareDetector()
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: false,
-      video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+      video: { facingMode: 'user', frameRate: { ideal: 30 }, width: { ideal: 640 }, height: { ideal: 480 } },
     })
     if (request !== generation) {
       stream.getTracks().forEach(track => track.stop())
@@ -462,23 +513,20 @@ async function startCamera(teach = true) {
     stream.getVideoTracks().forEach(track => track.addEventListener('ended', () => {
       if (request === generation) startDemo('Camera disconnected.')
     }))
-    showCameraMessage('Loading pose model…')
+    showCameraMessage('')
     await video.play()
     if (request !== generation) return
     video.hidden = false
-    const { FilesetResolver, PoseLandmarker } = await import('@mediapipe/tasks-vision')
+    watchCameraFrames()
+    const model = await ready
     if (request !== generation) return
-    const files = await FilesetResolver.forVisionTasks(new URL('wasm', document.baseURI).href)
-    if (request !== generation) return
-    const model = await PoseLandmarker.createFromOptions(files, {
-      baseOptions: { modelAssetPath: new URL('models/pose_landmarker_lite.task', document.baseURI).href },
-      runningMode: 'VIDEO',
-      numPoses: 1,
-      outputSegmentationMasks: view === 'Winter scene',
-    })
-    if (request !== generation) {
-      model.close()
-      return
+    const masks = view === 'Winter scene'
+    if (masks !== detectorMasks) {
+      changingView = true
+      await model.setOptions({ outputSegmentationMasks: masks })
+      if (request !== generation) return
+      changingView = false
+      detectorMasks = masks
     }
     landmarker = model
     mode = 'camera'
@@ -498,10 +546,8 @@ async function startCamera(teach = true) {
 }
 
 function drawBodyOutline(points: Point[], landmarks = points) {
+  if (mode === 'demo' && demoCostume() !== 'snow-maiden') return
   const visible = bodyOutlineVisibility(landmarks)
-  if (mode === 'demo' && demoCostume() !== 'snow-maiden') {
-    visible.forEach((_, i) => { if (i !== 15 && i !== 16) visible[i] = false })
-  }
   const weight = mode === 'camera' ? Math.max(1.6, pose.width / 320) : 1
   skeleton.save()
   skeleton.lineCap = 'round'
@@ -720,31 +766,48 @@ function pauseCameraScene() {
   poseOverlay.reset()
   magic.reset()
   magic.hands = magic.raw = []
-  pointingGuideStarted = demoStartedAt = undefined
+  demoStartedAt = undefined
   practiceAdvanceAt = undefined
   pointingFeedback.hidden = true
 }
 
 let lastGuideFrame = -Infinity
 function renderLesson(time: number) {
-  // The demo data is sampled at 20 fps, even on high refresh-rate screens.
-  if (time - lastGuideFrame < frameMs - 1) return
+  // Keep prerecorded examples at 20 fps, but show each fresh camera result immediately.
+  const interval = lessonUI.preview ? frameMs - 1 : 28
+  if (time !== lastInference && time - lastGuideFrame < interval) return
   lastGuideFrame = time
-  if (pointingPractice) drawPointingGuide(time)
-  else if (practice) drawGestureGuide(time)
+  if (lessonUI.drawCamera(video)) return
+  if (lessonUI.preview) {
+    const frames = pointingPractice ? pointingGuideFrames : demoFrames
+    if (!frames?.length) return
+    const elapsed = lessonUI.previewTime(time, frames.length * frameMs)
+    if (lessonUI.preview) {
+      const index = Math.floor(elapsed / frameMs)
+      if (pointingPractice) {
+        const guide = pointingGuideFrames[index]
+        drawFestiveDancer(practiceDancer, guide.pose, demoCostume())
+        drawPracticeLights(guide.lights, guide.palette)
+      } else if (demoFrames) drawGestureGuide(demoFrames[index])
+      return
+    }
+  }
+  if (!practice && !pointingPractice) return
+  const livePose = avatarPose.update(magic.raw, pose.width / pose.height)
+  if (pointingPractice) {
+    drawFestiveDancer(practiceDancer, livePose, demoCostume())
+    drawPracticeLights(pointingLights, pointingControls.color.index)
+  } else {
+    drawGestureGuide({ pose: livePose, pair, trail, hipLights, renderedBrightness })
+  }
 }
 
 function frame(time: number) {
-  if (lessonUI.visible && (lessonUI.preview || (!practice && !pointingPractice))) {
-    // No pose inference or hidden scene rendering while reading the lesson.
-    renderLesson(time)
-    lastFrame = time
-    requestAnimationFrame(frame)
-    return
-  }
+  const confirming = lessonUI.visible && (lessonUI.preview || (!practice && !pointingPractice))
   const liveAvatar = mode === 'camera' && view === 'Character'
   const drawMagic = (pattern?: keyof typeof pointingLabels, hue = 46) => {
-    magic.draw(time, liveAvatar ? avatar : pose, true, pattern, hue)
+    const handEffects = (mode !== 'demo' && !liveAvatar) || stage.dataset.costume === 'snow-maiden'
+    magic.draw(time, liveAvatar ? avatar : pose, true, pattern, hue, handEffects)
   }
   if (mode === 'demo' && autoDemo) {
     if (!autoStart) autoStart = time
@@ -757,11 +820,7 @@ function frame(time: number) {
     }
     if (lastClip !== index) {
       lastClip = index
-      showChapter(clip.effect, clip.step, Boolean(clip.switchTo))
-    }
-    if (clip.switchTo && clip.switched && displayedEffect !== clip.switchTo) {
-      showChapter(clip.switchTo, 0)
-      magic.react(time, true, true, false)
+      showChapter(clip.effect, clip.step)
     }
     if (magic.hands === current.pose && drawnGlow === brightness.valueAsNumber) {
       if ('lights' in current) drawMagic(current.aim.centers.length ? current.pattern : undefined, current.hue)
@@ -825,8 +884,9 @@ function frame(time: number) {
     drawFestiveDancer(skeleton, replayFrame.pose, demoCostume())
     drawBodyOutline(replayFrame.pose)
   } else if (mode === 'camera' && landmarker && !changingView && video.readyState >= 2) {
-    if (video.currentTime !== lastVideoTime && time - lastInference >= 45) {
-      lastVideoTime = video.currentTime
+    const currentFrame = cameraFrame ?? video.currentTime
+    if (currentFrame !== lastCameraFrame && time - lastInference >= 28) {
+      lastCameraFrame = currentFrame
       lastInference = time
       if (pose.width !== video.videoWidth || pose.height !== video.videoHeight) {
         pose.width = video.videoWidth
@@ -839,9 +899,10 @@ function frame(time: number) {
         let ready = false
         landmarker.detectForVideo(video, time, result => {
           points = result.landmarks[0] ?? []
+          if (confirming) return
           const state = presence.update(points, time, cameraTask())
           if (state === 'waiting') pauseCameraScene()
-          if (state !== 'track') {
+          if (state !== 'track' || lessonUI.settingUp) {
             motion = idle
             return
           }
@@ -850,9 +911,19 @@ function frame(time: number) {
           delete stage.dataset.waiting
           if (!lessonUI.visible) drawCameraOverlay(points, result.segmentationMasks?.[0])
         })
+        if (confirming) {
+          const sample = confirmationTracker.update(points, time, pose.width / pose.height, gestureSensitivity())
+          if (sample.clap) lessonUI.confirmClap(time)
+        }
         if (ready) {
           magic.raw = points
           const sample = tracker.update(points, time, pose.width / pose.height, gestureSensitivity())
+          if (sample.clap && lessonUI.confirmClap(time)) {
+            clearEffectState()
+            lastFrame = time
+            requestAnimationFrame(frame)
+            return
+          }
           const next = stepPointingControls(pointingControls, points, Boolean(sample.clap), time, pose.width / pose.height)
           const modeChanged = next.dancing !== pointingControls.dancing
           const patternChanged = modeChanged || next.pattern !== pointingControls.pattern
@@ -863,13 +934,13 @@ function frame(time: number) {
             if (patternChanged) {
               chosenEffect = next.dancing ? undefined : next.pattern === 'span' ? 'span' : 'steady'
               if (next.dancing) demoIndex = 0
-              else pointingDemoIndex = 0
-              if (modeChanged && pointingPractice?.lesson.goal === 'effect') {
-                pointingPractice.advance(idlePointingAim, false, true)
-                clearEffectState()
-                nextPointingLesson()
-              } else if (modeChanged) resetCameraEffects()
-              else if (pointingPractice?.lesson.goal !== 'effect') dismissPractice()
+              if (lessonUI.visible) {
+                enterMode(nextLessonMode())
+                lastFrame = time
+                requestAnimationFrame(frame)
+                return
+              }
+              if (modeChanged) resetCameraEffects()
             }
             if (patternChanged || colorChanged) {
               drawnGlow = -1
@@ -893,9 +964,16 @@ function frame(time: number) {
           verticalDelta = motion.verticalDelta ?? 0
         }
       } catch {
+        releaseDetector()
         startDemo('Pose tracking stopped. Restart the camera or try the demo.')
       }
     }
+  }
+  if (confirming) {
+    if (lessonUI.visible && lessonUI.preview) renderLesson(time)
+    lastFrame = time
+    requestAnimationFrame(frame)
+    return
   }
   if (mode === 'camera' && lastInference !== -Infinity && time - lastInference > 350) {
     presence.reset()
@@ -905,9 +983,13 @@ function frame(time: number) {
   const currentLesson = practice ?? pointingPractice
   if (lessonUI.visible && currentLesson) {
     lessonUI.update(presence.active ? '' : presence.hint, currentLesson.repetitions)
-    renderLesson(time)
-    if (!presence.active || pointingPractice) {
-      if (presence.active && pointingPractice) advancePointingLesson(time)
+    if (pointingPractice && presence.active && !lessonUI.preview) {
+      pointingLights = stepPointingLights(pointingLights, aim.centers, Math.min(time - lastFrame, 100),
+        pointingControls.pattern, Math.max(0, time - pointingAimStarted), aim.singleHand)
+    }
+    if (lessonUI.preview || !presence.active || pointingPractice) {
+      renderLesson(time)
+      if (!lessonUI.preview && presence.active && pointingPractice) advancePointingLesson(time)
       lastFrame = time
       requestAnimationFrame(frame)
       return
@@ -941,10 +1023,6 @@ function frame(time: number) {
       drawnGlow = glow
     }
     drawMagic(aim.centers.length ? pointingControls.pattern : undefined, paletteHue(pointingControls.color.index, 0) ?? 0)
-    if (pointingPractice) {
-      drawPointingGuide(time)
-      advancePointingLesson(time)
-    }
     lastFrame = time
     requestAnimationFrame(frame)
     return
@@ -969,16 +1047,17 @@ function frame(time: number) {
     !acceptsGestures || paired || Boolean(trail.speed || motion.wavePreparing) ||
     Math.abs(motion.horizontalWristVelocity ?? 0) > 0.2)
   if (practice && demoFrames && !presence.holding) {
-    if (!lessonUI.visible) drawGestureGuide(time)
     practice.advance({ motion, trail, pair, hipLights, hands: handLight.active, brightness: dimmer.level })
     if (practice.complete && practiceAdvanceAt === undefined) {
-      practiceAdvanceAt = time + 850
+      practiceAdvanceAt = time + 3000
       practiceGuide.setAttribute('data-complete', '')
     }
     showPracticeProgress()
     if (practiceAdvanceAt !== undefined && time >= practiceAdvanceAt) nextPracticeExample()
   }
   if (lessonUI.visible) {
+    renderedBrightness = stepRenderedBrightness(renderedBrightness, dimmer.level, trail.speed ? undefined : handLight.active, elapsed)
+    renderLesson(time)
     lastFrame = time
     requestAnimationFrame(frame)
     return
@@ -1071,7 +1150,6 @@ function selectEffect(key: Effect, step = 0) {
   resetCameraEffects()
   pointingFeedback.hidden = true
   if (key === 'dance') demoIndex = step
-  else pointingDemoIndex = step
   if (mode === 'demo') {
     showCameraMessage('')
     playSelectedDemo()
@@ -1128,7 +1206,7 @@ function showPointingPattern() {
   activeMode.textContent = t(tabLabels[current])
   document.getElementById('help-intro')!.textContent = mode === 'camera'
     ? t(effectLabels[current][1])
-    : t('Choose a demo, then press “Try it yourself” to follow along with the camera.')
+    : t('Choose a demo, then press “Start with camera” to follow along with the camera.')
   document.getElementById('switch-hint')!.textContent = mode === 'camera'
     ? t('Tap a mode above or clap overhead to switch to {mode}.')
       .replace('{mode}', t(tabLabels[effectCycle[(effectCycle.indexOf(current) + 1) % effectCycle.length]]))
@@ -1164,15 +1242,55 @@ function demoCostume() {
   if (stage.dataset.costume !== costume) stage.dataset.costume = costume
   return costume}
 
-function startTutorial() {
-  if (pointingControls.dancing) {
-    practiceLessonsLeft = demoExamples.length
-    startPracticeExample(true)
-  } else {
-    tutorial = pointingTutorials[chosenEffect ?? 'steady']
-    pointingLessonIndex = pointingDemoIndex % tutorial.length
-    startPointingLesson(true)
+const lessonTabs = effectCycle.map(key => {
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.dataset.translate = ''
+  button.textContent = tabLabels[key]
+  button.onclick = () => {
+    if (key !== lessonMode) enterMode(key)
   }
+  document.getElementById('lesson-modes')!.append(button)
+  return [key, button] as const
+})
+
+function nextLessonMode() {
+  return effectCycle[(effectCycle.indexOf(lessonMode) + 1) % effectCycle.length]
+}
+
+function startTutorial() {
+  modesLeft = effectCycle.length
+  enterMode(pointingControls.dancing ? 'dance' : chosenEffect ?? 'steady', true)
+}
+
+function enterMode(key: Effect, initial = false) {
+  if (!initial) modesLeft = key === nextLessonMode() && modesLeft > 1 ? modesLeft - 1 : effectCycle.length
+  lessonMode = key
+  for (const [mode, button] of lessonTabs) button.setAttribute('aria-pressed', String(mode === key))
+  practice = pointingPractice = undefined
+  demoFrames = undefined
+  pointingGuideFrames = []
+  clearEffectState()
+  chosenEffect = key === 'dance' ? undefined : key
+  pointingControls = { ...pointingControls, dancing: key === 'dance', pattern: chosenEffect ?? 'steady', patternStarted: performance.now() }
+  showPointingPattern()
+  if (key === 'dance') {
+    if (!initial) demoIndex = 0
+    practiceLessonsLeft = demoExamples.length
+    startPracticeExample(initial)
+  } else {
+    startPointingLesson(pointingTutorials[key], initial)
+  }
+}
+
+function finishMode() {
+  if (modesLeft > 1) {
+    startPointingLesson(pointingLessons[3])
+    return
+  }
+  practiceCanvas.hidden = true
+  practiceLightsCanvas.hidden = true
+  showPracticeFinished()
 }
 
 function startPracticeExample(preview = false) {
@@ -1197,7 +1315,14 @@ function startPracticeExample(preview = false) {
   practiceGuide.scrollTop = 0
   practiceGuide.querySelector('.practice-heading')!.scrollTop = 0
   practiceGuide.hidden = false
-  lessonUI.open(demoExamples.length - practiceLessonsLeft + 1, demoExamples.length, preview)
+  avatarPose.reset()
+  magic.raw = []
+  renderedBrightness = initialRenderedBrightness
+  const caption = demoChapter('dance', demoIndex).caption
+  confirmationTracker.reset()
+  lessonUI.open(demoExamples.length - practiceLessonsLeft + 1, demoExamples.length, preview,
+    caption === 'Clap and open' ? 'A clap and open arms' : caption === 'Hand raises' ? 'Raised hands' : caption,
+    '')
 }
 
 function nextPracticeExample() {
@@ -1210,24 +1335,19 @@ function nextPracticeExample() {
     demoFrames = undefined
     practice = undefined
     practiceAdvanceAt = undefined
-    practiceCanvas.hidden = true
-    practiceLightsCanvas.hidden = true
-    showPracticeFinished()
+    finishMode()
     return
   }
   demoIndex = (demoIndex + 1) % demoExamples.length
   startPracticeExample()
 }
 
-function startPointingLesson(preview = false) {
-  const lesson = tutorial[pointingLessonIndex]
-  chosenEffect = lesson.pattern
-  pointingDemoIndex = pointingLessonIndex < pointingExamples[lesson.pattern].length ? pointingLessonIndex : 0
+function startPointingLesson(lesson: PointingLesson, preview = false) {
+  const switching = lesson.goal === 'effect'
   pointingPractice = new PointingPractice(lesson)
-  pointingGuideFrames = pointingPracticeFrames(lesson, lesson.pattern, pointingControls.color.index)
-  pointingGuideStarted = undefined
+  pointingGuideFrames = pointingPracticeFrames(lesson, pointingControls.pattern, pointingControls.color.index, pointingControls.dancing)
   practiceAdvanceAt = undefined
-  pointingControls = { ...pointingControls, ...initialPointingGesture, pattern: lesson.pattern, patternStarted: performance.now() }
+  pointingControls = { ...pointingControls, ...initialPointingGesture, patternStarted: performance.now() }
   aim = idlePointingAim
   pointingLights = darkZones
   drawnGlow = -1
@@ -1240,7 +1360,16 @@ function startPointingLesson(preview = false) {
   practiceGuide.removeAttribute('data-complete')
   showPointingPattern()
   showPointingLesson()
-  lessonUI.open(pointingLessonIndex + 1, tutorial.length, preview)
+  avatarPose.reset()
+  magic.raw = []
+  renderedBrightness = initialRenderedBrightness
+  const destination = t(tabLabels[nextLessonMode()])
+  const caption = switching ? 'Overhead clap' :
+    lesson.goal === 'aim' ? 'Three lights follow your hand' : 'Lights glow between your hands'
+  const explanation = switching ? t(tabLabels[lessonMode]) + ' → ' + destination : ''
+  if (switching) practiceTitle.textContent = t('Clap overhead once')
+  confirmationTracker.reset()
+  lessonUI.open(1, 1, preview, caption, explanation, lesson.goal === 'aim')
 }
 
 function showPointingLesson() {
@@ -1253,11 +1382,15 @@ function showPointingLesson() {
 
 function showPointingProgress() {
   if (!pointingPractice) return
+  if (pointingPractice.lesson.goal === 'effect') {
+    if (practiceNext.textContent !== t('Next mode')) practiceNext.textContent = t('Next mode')
+    return
+  }
   const progress = `${t('Reps')} ${pointingPractice.repetitions} / ${PointingPractice.target}`
   const message = pointingPractice.complete ? `${progress} · ${t('You got it!')}` : progress
   if (practiceStatus.textContent !== message) practiceStatus.textContent = message
   const button = t(pointingPractice.complete
-    ? (pointingLessonIndex + 1 === tutorial.length ? 'Finish' : 'Next gesture') : 'Skip gesture')
+    ? (modesLeft === 1 ? 'Finish' : 'Next mode') : 'Skip gesture')
   if (practiceNext.textContent !== button) practiceNext.textContent = button
 }
 
@@ -1288,10 +1421,8 @@ function drawPracticeLights(lights: number[], palette: number, wave?: typeof tra
   practiceLights.shadowBlur = 0
 }
 
-function drawGestureGuide(time: number) {
-  if (!demoFrames) return
-  demoStartedAt ??= time
-  const guide = demoFrames[Math.floor((time - demoStartedAt) / frameMs) % demoFrames.length]
+function drawGestureGuide(guide: Pick<NonNullable<typeof demoFrames>[number],
+  'pose' | 'pair' | 'trail' | 'hipLights' | 'renderedBrightness' | 'palette'>) {
   drawFestiveDancer(practiceDancer, guide.pose, demoCostume())
   const levels = Array.from({ length: ledCount }, (_, i) => {
     const x = i / (ledCount - 1)
@@ -1304,17 +1435,10 @@ function drawGestureGuide(time: number) {
   drawPracticeLights(levels, guide.palette ?? pointingControls.color.index, guide.trail)
 }
 
-function drawPointingGuide(time: number) {
-  pointingGuideStarted ??= time
-  const guide = pointingGuideFrames[Math.floor((time - pointingGuideStarted) / frameMs) % pointingGuideFrames.length]
-  drawFestiveDancer(practiceDancer, guide.pose, demoCostume())
-  drawPracticeLights(guide.lights, guide.palette)
-}
-
 function advancePointingLesson(time: number) {
   showPointingProgress()
   if (pointingPractice?.complete && practiceAdvanceAt === undefined) {
-    practiceAdvanceAt = time + 850
+    practiceAdvanceAt = time + 3000
     practiceGuide.setAttribute('data-complete', '')
   }
   if (practiceAdvanceAt !== undefined && time >= practiceAdvanceAt) nextPointingLesson()
@@ -1322,16 +1446,13 @@ function advancePointingLesson(time: number) {
 
 function nextPointingLesson() {
   practiceAdvanceAt = undefined
-  pointingLessonIndex++
-  if (pointingLessonIndex < tutorial.length) {
-    startPointingLesson()
+  if (pointingPractice?.lesson.goal === 'effect') {
+    enterMode(nextLessonMode())
     return
   }
   pointingPractice = undefined
   pointingGuideFrames = []
-  practiceCanvas.hidden = true
-  practiceLightsCanvas.hidden = true
-  showPracticeFinished()
+  finishMode()
 }
 
 function dismissPractice() {
@@ -1373,8 +1494,7 @@ function playSelectedDemo() {
   autoDemo = false
   if (!pointingControls.dancing) {
     const effect = chosenEffect ?? 'steady'
-    pointingDemoIndex = demoChapter(effect, pointingDemoIndex).step
-    pointingDemoFrames = pointingPracticeFrames(pointingExamples[effect][pointingDemoIndex], effect, pointingControls.color.index)
+    pointingDemoFrames = demoPointingFrames(effect, pointingControls.color.index)
     showPointingPattern()
     demoStartedAt = undefined
     showDemoInstructions()
@@ -1388,7 +1508,7 @@ let displayedStep = 0
 
 function moveDemo(step: number) {
   const next = demoChapter(displayedEffect, displayedStep + step)
-  selectEffect(next.effect, next.step)
+  if (next.total > 1) selectEffect(next.effect, next.step)
 }
 
 document.querySelector('#demo-prev')!.addEventListener('click', () => moveDemo(-1))
@@ -1454,16 +1574,18 @@ function showCameraMessage(message: string) {
   framingStatus.textContent = status.textContent = t(message)
 }
 
-function showChapter(effect: Effect, step: number, transition = false) {
+function showChapter(effect: Effect, step: number) {
   const chapter = demoChapter(effect, step)
   displayedEffect = effect
   if (autoDemo) showPointingPattern()
-  displayedStep = transition ? chapter.total - 1 : chapter.step
+  displayedStep = chapter.step
   for (const [key, button] of modeButtons) button.setAttribute('aria-pressed', String(key === effect))
-  demoTitle.textContent = t(transition ? 'Overhead clap' : chapter.caption)
+  demoTitle.textContent = t(chapter.caption)
   const dots = document.getElementById('demo-steps')!
   dots.replaceChildren()
-  if (!transition) for (let i = 0; i < chapter.total; i++) {
+  demoControls.classList.toggle('single-example', chapter.total === 1)
+  if (chapter.total === 1) return
+  for (let i = 0; i < chapter.total; i++) {
     const dot = document.createElement('i')
     if (i === chapter.step) dot.className = 'current'
     dots.append(dot)
@@ -1473,7 +1595,7 @@ function showChapter(effect: Effect, step: number, transition = false) {
 function showDemoInstructions() {
   if (autoDemo) { lastClip = -1; return }
   const effect = pointingControls.dancing ? 'dance' : chosenEffect ?? 'steady'
-  const chapter = demoChapter(effect, effect === 'dance' ? demoIndex : pointingDemoIndex)
+  const chapter = demoChapter(effect, effect === 'dance' ? demoIndex : 0)
   showChapter(effect, chapter.step)
 }
 
@@ -1492,7 +1614,7 @@ function showPracticeProgress() {
       ? `${progress} · ${t('Left')} ${practice.hipSideDone('left') ? '✓' : '○'} · ${t('Right')} ${practice.hipSideDone('right') ? '✓' : '○'}`
       : progress
   if (practiceStatus.textContent !== message) practiceStatus.textContent = message
-  const button = t(practice.complete ? (practiceLessonsLeft > 1 ? 'Next gesture' : 'Finish') : 'Skip gesture')
+  const button = t(practice.complete ? (practiceLessonsLeft > 1 || modesLeft > 1 ? 'Next gesture' : 'Finish') : 'Skip gesture')
   if (practiceNext.textContent !== button) practiceNext.textContent = button
 }
 
@@ -1500,7 +1622,8 @@ function showPracticeFinished() {
   practiceTitle.textContent = t('Practice finished')
   practiceHint.textContent = ''
   practiceStatus.textContent = t('Keep dancing with the lights.')
-  practiceNext.textContent = t('Close')
+  practiceNext.textContent = t('Continue with camera')
+  confirmationTracker.reset()
   lessonUI.finish()
 }
 
@@ -1556,11 +1679,23 @@ const finishRecording = setupRecording(t, () => {
 })
 applyLanguage()
 
-window.addEventListener('pagehide', () => stop())
+function warmCameraTools() {
+  requestAnimationFrame(() => {
+    if (typeof navigator.mediaDevices?.getUserMedia === 'function' && mode === 'demo') prepareDetector()
+  })
+}
+window.addEventListener('pagehide', () => {
+  stop()
+  releaseDetector()
+})
 window.addEventListener('pageshow', event => {
-  if (event.persisted) startDemo()
+  if (event.persisted) {
+    startDemo()
+    warmCameraTools()
+  }
 })
 prepareCostume(resolveCharacter(character.value, language))
 startDemo()
 autoDemo = !matchMedia('(prefers-reduced-motion: reduce)').matches
 requestAnimationFrame(frame)
+warmCameraTools()

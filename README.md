@@ -11,9 +11,9 @@ npm ci
 npm run dev
 ```
 
-Open the printed localhost URL. Select **Try demo** to learn the gestures, then use the arrows on the preview to move between them. Select **Start camera** and allow camera access to try the controls yourself. Keep your shoulders and hands in the frame.
+Open the printed localhost URL. Use the arrows to choose a movement. Select **Start with camera** and allow camera access. Keep your shoulders and hands in the frame.
 
-Choose **Follow along with camera** to practice the selected demo with the character beside your camera view. Complete each gesture twice to move on automatically. For hips, each repetition includes a step in each direction.
+On desktop, step into frame and follow the character in the center. Each lesson begins with a demonstration. Wait for **Your turn** before copying the movement. Use × to leave the lesson and keep the camera on. Complete each gesture twice to move on automatically. For hips, each repetition includes a step in each direction.
 
 Bring both hands together to send two lights toward the center, then spread your hands to send them toward opposite ends. Keep both wrists visible to the camera. This effect uses pose tracking.
 
@@ -27,7 +27,7 @@ Use the gear menu to choose Russian, English, or Thai. On the first visit, the a
 
 Bend your knees slightly to dim the whole garland and straighten up to brighten it. Keep both shoulders and either your hips or your face in view. Raise a hand to light the corresponding half.
 
-Pointing is the default camera mode. Use the demo tabs or the mode menu while the camera is active to choose **Light pointer**, **Light ribbon** or **Gestures**. **Try camera** opens with the lessons for the selected mode. Close the guide to keep using the camera on your own. In pointing lessons the character has a separate garland that shows the expected response. Aim your forearm toward the garland to light the three nearest bulbs. Aim with both arms to light two groups. Lower your arms to fade the groups out. Clap overhead to cycle through Light pointer → Light ribbon → Gestures → Light pointer. Two chest-level claps within 800 ms cycle the palette in every mode. In Gestures, one clap gathers the lights. Light ribbon fills the bulbs between your hands, or from the opposite end when aiming with one hand.
+Pointing is the default camera mode. Use the demo tabs or the mode menu while the camera is active to choose **Light pointer**, **Light ribbon** or **Gestures**. **Start with camera** starts a tour of all three modes beginning with the selected one. A single overhead clap during your turn moves to the next mode. You can also choose a mode directly in the lesson tabs. Close the guide to keep using the camera on your own. In pointing lessons the character has a separate garland that shows the expected response. Aim your forearm toward the garland to light the three nearest bulbs. Aim with both arms to light two groups. Lower your arms to fade the groups out. Clap overhead to cycle through Light pointer → Light ribbon → Gestures → Light pointer. Two chest-level claps within 800 ms cycle the palette in every mode. In Gestures, one clap gathers the lights. Light ribbon fills the bulbs between your hands, or from the opposite end when aiming with one hand.
 
 The local dev server (`npm run dev`) adds **Developer tools** to settings for format previews, fixed-format recording, bulb count, hat height, sensitivity and LED calibration. Production builds omit these controls.
 
