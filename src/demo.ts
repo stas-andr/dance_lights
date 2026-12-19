@@ -1,9 +1,8 @@
 import type { Point } from './motion'
 
-export function demoPose(time: number, horizontalSweep = false): Point[] {
+export function demoPose(time: number, horizontalSweep = false, sway = Math.sin(time / 500 * Math.PI) * 0.05): Point[] {
   const beat = time / 500 * Math.PI * 2
   const bounce = Math.cos(beat) * 0.055
-  const sway = Math.sin(beat / 2) * 0.05
   const points: Point[] = Array.from({ length: 33 }, () => ({ x: 0, y: 0, visibility: 0 }))
   const place = (index: number, x: number, y: number) => {
     points[index] = { x, y, visibility: 1 }
@@ -21,4 +20,9 @@ export function demoPose(time: number, horizontalSweep = false): Point[] {
     place(15, 0.5 + sway + Math.sin(beat / 3) * 0.24, 0.43)
   }
   return points
+}
+
+// Start every demonstration with the shoulders, hips and feet on the same axis.
+export function centeredDemoPose() {
+  return demoPose(125, false, 0)
 }

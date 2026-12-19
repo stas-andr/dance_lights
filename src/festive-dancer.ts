@@ -1,8 +1,10 @@
+import { characterArms, clapContact } from './character-arms.ts'
 import type { Point } from './motion'
 
 const moroz = new Image()
 
 const santa = new Image()
+const snowMaiden = new Image()
 
 // Bake the flared silhouette once. The upper and lower sections meet at the hips.
 let coatTexture: HTMLCanvasElement | undefined
@@ -45,16 +47,30 @@ function santaCoat() {
   return redCoat = sheet
 }
 
+// Shape the belt once, keeping the shoulders, hem and boots at their original width.
+let fittedCoat: HTMLCanvasElement | undefined
+function maidenCoat() {
+  if (fittedCoat) return fittedCoat
+  const sheet = document.createElement('canvas')
+  sheet.width = 602
+  sheet.height = 652
+  const ctx = sheet.getContext('2d')!
+  for (let row = 0; row < sheet.height; row++) {
+    const width = sheet.width * (1 - .18 * Math.exp(-(((row - 185) / 110) ** 2)))
+    ctx.drawImage(snowMaiden, 637, row, sheet.width, 1, (sheet.width - width) / 2, row, width, 1)
+  }
+  return fittedCoat = sheet
+}
+
 type Costume = 'santa' | 'ded-moroz' | 'snow-maiden'
 
 export function prepareCostume(costume: Costume) {
-  if (costume === 'snow-maiden') return
-  const sprite = costume === 'santa' ? santa : moroz
+  const sprite = costume === 'snow-maiden' ? snowMaiden : costume === 'santa' ? santa : moroz
   if (!sprite.src) sprite.src = new URL(costume + '.webp', document.baseURI).href
   return sprite
 }
 
-export function drawFestiveDancer(context: CanvasRenderingContext2D, points: Point[], costume: Costume) {
+export function drawFestiveDancer(context: CanvasRenderingContext2D, points: Point[], costume: Costume, contact = clapContact(points, 4/3)) {
   const { width, height } = context.canvas
   context.clearRect(0, 0, width, height)
   const joint = (index: number) => ({ x: points[index].x * width, y: points[index].y * height })
@@ -93,8 +109,8 @@ export function drawFestiveDancer(context: CanvasRenderingContext2D, points: Poi
 
   const sprite = prepareCostume(costume)
   // Only fall back to the drawn costume if the image actually failed to load.
-  if (sprite && !sprite.complete) return
-  if (sprite?.naturalWidth) {
+  if (!sprite.complete) return
+  if (sprite.naturalWidth) {
     const shoulderY = (left.y + right.y) / 2
     const hem = (joint(27).y + joint(28).y) / 2 + scale * 0.12
     const coatTop = shoulderY - scale * 0.14
@@ -102,7 +118,17 @@ export function drawFestiveDancer(context: CanvasRenderingContext2D, points: Poi
     // The boots end slightly above the transparent edge of the coat sprite.
     const ground = hem - (hem - coatTop) * 0.035
     drawWinterGround(context, width / 2, ground, scale, center + hipShift)
-    if (!russian) {
+    if (maiden) {
+      // The atlas is 1254 square. Keep the hem upright and bend the bodice at the belt.
+      const w = scale * 2.58
+      const waist = coatTop + (hem - coatTop) * 0.36
+      context.save()
+      context.translate(center, coatTop)
+      context.transform(1, 0, hipShift / Math.max(1, waist - coatTop), 1, 0, 0)
+      context.drawImage(maidenCoat(), 0, 0, 602, 235, -w/2, 0, w, waist - coatTop)
+      context.restore()
+      context.drawImage(maidenCoat(), 0, 235, 602, 417, center + hipShift - w/2, waist, w, hem - waist)
+    } else if (!russian) {
       const hipY = (leftHip.y + rightHip.y) / 2
       const waist = center + hipShift
       for (const side of [-1, 1]) {
@@ -167,16 +193,29 @@ export function drawFestiveDancer(context: CanvasRenderingContext2D, points: Poi
       context.drawImage(texture, 0, 288, 720, 352, center+hipShift-w/2, waist, w, bottom-waist)
     }
 
+    // Retarget only the drawing. Gesture recognition still uses the original landmarks.
+    const arms = characterArms(joint, scale, maiden, contact)
+
     function sleeve(from: number, to: number, mitten: boolean) {
-      const start = joint(from)
-      const end = joint(to)
+      const start = arms[from]
+      const end = arms[to]
       const length = Math.hypot(end.x - start.x, end.y - start.y)
-      const thickness = scale * (mitten ? 0.48 : 0.55)
+      const thickness = scale * (maiden ? 0.344 : mitten ? 0.48 : 0.55)
       context.save()
       context.translate(start.x, start.y)
       context.rotate(Math.atan2(start.x - end.x, end.y - start.y))
       if (from % 2 === 0) context.scale(-1, 1)
-      context.drawImage(russian ? moroz : santaCoat(), mitten ? 805 : russian ? 190 : 164, russian ? 648 : 642,
+      if (maiden) {
+        const top = -scale * .146
+        const full = length + scale * .275
+        if (mitten) {
+          const cuff = Math.min(full * .7, scale * .48)
+          context.drawImage(sprite, 780, 654, 304, 294, -thickness / 2, top, thickness, full - cuff + .4)
+          context.drawImage(sprite, 780, 948, 304, 306, -thickness / 2, top + full - cuff, thickness, cuff)
+        } else {
+          context.drawImage(sprite, 182, 654, 264, 600, -thickness / 2, top, thickness, full)
+        }
+      } else context.drawImage(russian ? moroz : santaCoat(), mitten ? 805 : russian ? 190 : 164, russian ? 648 : 642,
         mitten || russian ? 256 : 290, russian ? 610 : 616,
         -thickness / 2, -scale * 0.17, thickness, length + scale * 0.32)
       context.restore()
@@ -185,7 +224,11 @@ export function drawFestiveDancer(context: CanvasRenderingContext2D, points: Poi
     sleeve(11, 13, false)
     sleeve(12, 14, false)
     const faceWidth = scale * (russian ? 0.96 : 1.12)
-    context.drawImage(sprite, russian ? 52 : 0, 0, russian ? 524 : 624, 640, center + (head.x - center) * 0.32 - faceWidth * (russian ? 0.5 : 0.59),
+    if (maiden) {
+      const w = scale * .85
+      context.drawImage(sprite, 78, 0, 470, 636,
+        center + (head.x - center) * .32 - w/2, shoulderY - scale * .98, w, scale * 1.15)
+    } else context.drawImage(sprite, russian ? 52 : 0, 0, russian ? 524 : 624, 640, center + (head.x - center) * 0.32 - faceWidth * (russian ? 0.5 : 0.59),
       head.y - scale * 0.45, faceWidth, scale * 1.16)
     sleeve(13, 15, true)
     sleeve(14, 16, true)

@@ -65,7 +65,7 @@ export function setupRecording(t: (label: string) => string, begin: () => void) 
     if (!house.hidden) ctx.drawImage(house, 0, 0, w, h)
     const character = stage.hasAttribute('data-avatar') || stage.hasAttribute('data-demo')
     const winter = stage.hasAttribute('data-winter')
-    if (!portraitDemo && character && stage.dataset.costume !== 'snow-maiden') {
+    if (!portraitDemo && character) {
       const team = stage.dataset.costume === 'santa' ? sleigh : horses
       const sw = w * (w<h ? .31 : .26)
       const sh = sw*team.height/team.width

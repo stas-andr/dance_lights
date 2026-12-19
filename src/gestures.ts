@@ -1,4 +1,4 @@
-import { demoPose } from './demo.ts'
+import { centeredDemoPose } from './demo.ts'
 
 export const frameMs = 50
 export const frameCount = 80
@@ -41,7 +41,7 @@ const pairedJoints = [
   [17, 18], [19, 20], [21, 22], [23, 24], [25, 26], [27, 28], [29, 30], [31, 32],
 ]
 
-function mirrorPose(pose: ReturnType<typeof demoPose>) {
+function mirrorPose(pose: ReturnType<typeof centeredDemoPose>) {
   for (const point of pose) point.x = 1 - point.x
   for (const [left, right] of pairedJoints) {
     [pose[left], pose[right]] = [pose[right], pose[left]]
@@ -54,8 +54,8 @@ export function gesturePose(gesture: Gesture, time: number, mirrored = false) {
   return mirrored ? mirrorPose(pose) : pose
 }
 
-function originalGesturePose(gesture: Gesture, time: number): ReturnType<typeof demoPose> {
-  const pose = demoPose(125)
+function originalGesturePose(gesture: Gesture, time: number): ReturnType<typeof centeredDemoPose> {
+  const pose = centeredDemoPose()
   pose[15].y = pose[16].y = 0.55
   pose[13].y = pose[14].y = 0.48
   function moveArm(x: number, y: number) {
@@ -239,17 +239,25 @@ function originalGesturePose(gesture: Gesture, time: number): ReturnType<typeof 
         y: 0.58 + (dx * Math.sin(tilt) + dy * Math.cos(tilt)) / 0.75,
       }
     })
-  } else if (gesture === 'across-chest-sweep' || gesture === 'sweep-during-weight-shift') {
+  } else if (gesture === 'across-chest-sweep') {
+    // One round trip per repetition, with the elbow leading the wrist slightly.
+    const phase = Math.min(3000, Math.max(0, time - 300)) * Math.PI / 1500
+    const swing = -Math.cos(phase)
+    const angle = swing * 1.07
+    const elbow = { x: .357 - .036 * Math.cos(phase + .18), y: .52 + .012 * swing, visibility: 1 }
+    pose[13] = elbow
+    pose[15] = { x: elbow.x + Math.sin(angle) * .152, y: elbow.y - Math.cos(angle) * .152 * 4 / 3, visibility: 1 }
+    pose[14] = { x: .648, y: .50, visibility: 1 }
+    pose[16] = { x: .669, y: .66, visibility: 1 }
+  } else if (gesture === 'sweep-during-weight-shift') {
     const across = progress(time, 500, 460) - progress(time, 1400, 460)
     const elbow = { x: 0.39 + across * 0.04, y: 0.59, visibility: 1 }
     const angle = (across - 0.5) * 1.9
     pose[13] = elbow
     pose[15] = { x: elbow.x + Math.sin(angle) * 0.16, y: elbow.y - Math.cos(angle) * 0.21, visibility: 1 }
-    if (gesture === 'sweep-during-weight-shift') {
-      const weight = 0.055 * (progress(time, 180, 320) - progress(time, 2100, 360))
-      for (const index of [23, 24]) pose[index].x -= weight
-      for (const index of [0, 11, 12, 13, 14, 15, 16]) pose[index].x -= weight * 0.45
-    }
+    const weight = 0.055 * (progress(time, 180, 320) - progress(time, 2100, 360))
+    for (const index of [23, 24]) pose[index].x -= weight
+    for (const index of [0, 11, 12, 13, 14, 15, 16]) pose[index].x -= weight * 0.45
   } else if (gesture === 'across-chest-jitter' || gesture === 'across-chest-occlusion') {
     const across = progress(time, 500, 520) - progress(time, 1500, 460)
     const jitter = progress(time, 850, 100) - progress(time, 990, 110)

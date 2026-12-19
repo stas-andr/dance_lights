@@ -1,4 +1,4 @@
-import { demoPose } from './demo.ts'
+import { centeredDemoPose } from './demo.ts'
 import { frameMs, gesturePose } from './gestures.ts'
 import { ledCount } from './lighting.ts'
 import { MotionTracker, type Point } from './motion.ts'
@@ -79,7 +79,7 @@ function progress(time: number, start: number, duration: number) {
 }
 
 function guidePose(lesson: PointingLesson, time: number, twoPointers: boolean): Point[] {
-  const pose = lesson.goal === 'color' ? gesturePose('double-clap', Math.max(0, time - 450)) : demoPose(125)
+  const pose = lesson.goal === 'color' ? gesturePose('double-clap', Math.max(0, time - 450)) : centeredDemoPose()
   const place = (index: number, x: number, y: number) => { pose[index] = { x, y, visibility: 1 } }
   for (const [side, sign] of [[0, -1], [1, 1]] as const) {
     if (lesson.goal !== 'color') {

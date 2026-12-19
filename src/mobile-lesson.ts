@@ -5,34 +5,13 @@ export function createLesson(guide: HTMLElement, translate: (key: string) => str
   const dialog = document.querySelector<HTMLDialogElement>('#lesson')!
   dialog.append(guide)
   const phase = guide.querySelector<HTMLElement>('#lesson-phase')!
+  const timeBar = guide.querySelector<HTMLElement>('#lesson-time')!
   let started: number | undefined
+  let announcement = ''
   const title = guide.querySelector<HTMLElement>('#practice-title')!
   const hint = guide.querySelector<HTMLElement>('#practice-hint')!
-  const count = guide.querySelector<HTMLElement>('#lesson-count')!
-  const feedback = guide.querySelector<HTMLElement>('#lesson-feedback')!
   const sound = guide.querySelector<HTMLButtonElement>('#lesson-sound')!
   const action = guide.querySelector<HTMLButtonElement>('#lesson-action')!
-  const next = guide.querySelector<HTMLButtonElement>('#practice-next')!
-  const clapHint = guide.querySelector<HTMLElement>('#clap-hint')!
-  let clapButton: HTMLButtonElement | undefined
-  let lastConfirmation = -Infinity
-
-  function offerClap(button?: HTMLButtonElement) {
-    clapButton?.removeAttribute('aria-describedby')
-    clapButton = button
-    clapHint.hidden = !button
-    button?.setAttribute('aria-describedby', clapHint.id)
-  }
-
-  function confirmClap(time: number) {
-    if (!dialog.open || !clapButton) return false
-    // Don't advance two screens on a double clap.
-    if (time - lastConfirmation < 850) return true
-    lastConfirmation = time
-    clapButton.click()
-    return true
-  }
-
   const bars = guide.querySelectorAll('#lesson-meter i')
   const close = guide.querySelector<HTMLButtonElement>('#practice-close')!
   const camera = guide.querySelector<HTMLCanvasElement>('#lesson-camera')!
@@ -41,8 +20,8 @@ export function createLesson(guide: HTMLElement, translate: (key: string) => str
   let lowerHand = false
   let intro = false
   let voice = false
-  let heading = '', step = '', last = ''
-  let waiting = '', reps = 0, example = '', switchTo = ''
+  let heading = '', last = ''
+  let waiting = '', reps = 0, switchTo = ''
 
   function speak(text: string) {
     if (!voice) return
@@ -65,37 +44,29 @@ export function createLesson(guide: HTMLElement, translate: (key: string) => str
     if (last === key) return
     last = key
     if (state !== 'preview') started = undefined
+    if (state !== dialog.dataset.state) pixels.clearRect(0, 0, camera.width, camera.height)
     dialog.dataset.state = state
     dialog.toggleAttribute('data-success', state === 'active' && reps >= bars.length)
     const confirmed = state === 'active' && reps >= bars.length
-    phase.textContent = intro ? translate('Watch first') : missing ? '' :
-      translate(reps >= bars.length ? 'You got it!' : 'Your turn')
+    phase.textContent = intro ? translate('Watch the character') : missing ? '' :
+      translate(confirmed ? 'You got it!' : reps ? 'One more time' : 'Now you try')
+    if (intro) timeBar.style.transform = 'scaleX(0)'
     dialog.toggleAttribute('data-setup', setup)
     const paused = state === 'paused'
     const command = missing.startsWith('Step back') ? 'Step back' : 'Get in frame'
-    title.textContent = paused ? translate(command) : intro ? example : heading
-    hint.textContent = paused ? translate(missing) : switchTo
-    count.textContent = paused ? translate(setup ? 'Camera setup' : 'Pause') : step
-    if (clapHint.parentElement === action) guide.append(clapHint)
-    action.textContent = translate(setup ? 'Watch example' : paused ? 'Watch again' : 'Start practice')
-    clapHint.textContent = translate(intro ? 'Tap or clap at chest level' : 'Or clap once at chest level')
-    if (intro) action.append(clapHint)
-    offerClap(intro ? action : confirmed ? next : undefined)
-    feedback.textContent = switchTo || (reps === 1 ? translate(lowerHand ? 'Lower your hand and repeat' : 'Once more!') :
-      translate('You control the lights'))
+    title.textContent = paused ? translate(command) : intro ? switchTo :
+      confirmed ? '' : reps && lowerHand ? translate('Lower your hand and repeat') : heading
+    hint.textContent = paused ? translate(missing) : ''
+    action.textContent = translate(setup ? 'Watch example' : paused ? 'Watch again' : 'Start now')
     bars.forEach((bar, i) => bar.classList.toggle('done', i < reps))
-    speak(paused ? hint.textContent : intro ? phase.textContent + '. ' + example :
-      reps === 1 ? feedback.textContent : reps ? phase.textContent : phase.textContent + '. ' + heading)
+    announcement = paused ? hint.textContent! : [phase.textContent, title.textContent].filter(Boolean).join(". ")
+    speak(announcement)
   }
 
-  function open(index: number, total: number, preview: boolean, caption: string, destination = '', aim = false) {
-    heading = title.textContent === translate('Raise your hands') ? translate('Hands up') : title.textContent!
-    example = translate(caption)
+  function open(preview: boolean, destination = '', aim = false) {
+    heading = title.textContent!
     switchTo = destination
     dialog.toggleAttribute('data-switch', Boolean(destination))
-    step = total > 1 ? translate('Gesture {n} of {total}').replace('{n}', String(index)).replace('{total}', String(total)) : ''
-    if (step) camera.before(phase)
-    else count.after(phase)
     sound.hidden = !('speechSynthesis' in window && 'SpeechSynthesisUtterance' in window)
     sound.ariaLabel = translate('Voice hints')
     setup = preview
@@ -112,6 +83,7 @@ export function createLesson(guide: HTMLElement, translate: (key: string) => str
   function previewTime(now: number, duration: number) {
     started ??= now
     const elapsed = now - started
+    timeBar.style.transform = `scaleX(${Math.min(1, elapsed / duration)})`
     if (elapsed >= duration) {
       intro = false
       update('', reps)
@@ -128,7 +100,7 @@ export function createLesson(guide: HTMLElement, translate: (key: string) => str
     voice = !voice
     sound.setAttribute('aria-pressed', String(voice))
     if (!voice) speechSynthesis.cancel()
-    else speak(dialog.dataset.state === 'paused' ? hint.textContent! : title.textContent!)
+    else speak(announcement)
   }
   dialog.oncancel = event => {
     event.preventDefault()
@@ -138,32 +110,32 @@ export function createLesson(guide: HTMLElement, translate: (key: string) => str
     if (!dialog.open) return
     dialog.removeAttribute('data-success')
     dialog.dataset.state = 'finished'
-    offerClap(next)
     phase.textContent = ''
-    count.textContent = ''
-    speak(title.textContent!)
+    announcement = title.textContent!
+    speak(announcement)
   }
   function hide() {
     if (!dialog.open) return
     if (voice) speechSynthesis.cancel()
     setup = false
-    offerClap()
     camera.width = 0
     dialog.close()
     intro = false
   }
-  // Reuse the existing stream without introducing another video player or cropping the frame.
-  function drawCamera(video: HTMLVideoElement) {
-    const framing = dialog.dataset.state === 'paused'
-    if (intro || dialog.dataset.state === 'finished') return false
-    if (video.readyState < 2 || !video.videoWidth) return framing
+  function personCanvas(video: HTMLVideoElement) {
     const w = video.videoWidth, h = video.videoHeight
     if (camera.width !== w || camera.height !== h) {
       camera.width = w
       camera.height = h
     }
-    pixels.drawImage(video, 0, 0)
-    if (framing) {
+    return pixels
+  }
+
+  function drawFraming(video: HTMLVideoElement) {
+    if (dialog.dataset.state !== 'paused') return false
+    if (video.readyState >= 2 && video.videoWidth) {
+      personCanvas(video).drawImage(video, 0, 0)
+      const { width: w, height: h } = camera
       pixels.save()
       pixels.scale(w, h)
       pixels.strokeStyle = '#fff'
@@ -181,7 +153,7 @@ export function createLesson(guide: HTMLElement, translate: (key: string) => str
       pixels.strokeRect(.05, .06, .9, .88)
       pixels.restore()
     }
-    return framing
+    return true
   }
-  return { open, update, finish, hide, drawCamera, previewTime, confirmClap, get settingUp() { return setup }, get visible() { return dialog.open }, get preview() { return intro } }
+  return { open, update, finish, hide, drawFraming, personCanvas, previewTime, get settingUp() { return setup }, get visible() { return dialog.open }, get preview() { return intro } }
 }

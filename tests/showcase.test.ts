@@ -116,3 +116,19 @@ it('keeps one overhead contact in the lesson between raising and lowering both w
     }
   }
 })
+
+it('centers the demo torso across mode changes without suppressing hip movements', () => {
+  const show = makeShowcase()
+  let hipMoved = false
+  for (let time = 0; time < show.duration; time += 50) {
+    const { pose } = show(time).current
+    assert.equal((pose[11].x + pose[12].x) / 2, 0.5)
+    const hips = (pose[23].x + pose[24].x) / 2
+    if ('aim' in show(time).current) {
+      assert.equal(hips, 0.5)
+      assert.equal(pose[0].x, 0.5)
+    }
+    if (Math.abs(hips - 0.5) > 0.01) hipMoved = true
+  }
+  assert.ok(hipMoved)
+})

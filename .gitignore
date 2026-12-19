@@ -7,3 +7,4 @@ public/wasm/
 /tree-*.png
 /tests/fixtures/**/*.gif
 /tests/fixtures/index.html
+/ux-review

@@ -258,24 +258,6 @@ main:has(.stage[data-camera]) .controls-panel > section {
 }
 main:has(.stage[data-camera]) .controls-panel .buttons { margin: 0; grid-column: 2; }
 main:has(.stage[data-camera]) #camera { display: none; }
-#active-mode:not([hidden]) {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding-left: 12px;
-  font-size: 15px;
-  font-weight: 650;
-  color: #a2f5df;
-}
-#active-mode::before {
-  content: "";
-  width: 8px;
-  height: 8px;
-  flex: none;
-  border-radius: 50%;
-  background: #7ef3cf;
-  box-shadow: 0 0 0 4px #7ef3cf18, 0 0 12px #7ef3cf66;
-}
 #stop:not([hidden]) {
   display: inline-flex;
   align-items: center;
@@ -314,7 +296,7 @@ main:has(.stage[data-camera]) #status:not(:empty) {
 @media (max-width: 360px), (max-height: 480px) and (max-width: 690px) {
   main:has(.stage[data-camera]) .controls-panel > section { column-gap: 6px; }
   #stop:not([hidden]) { font-size: 13px; padding-inline: 8px; gap: 5px; }
-  #active-mode:not([hidden]) { font-size: 14px; padding-left: 7px; }
+
 }
 #practice-guide {
   position: absolute;
@@ -528,7 +510,7 @@ input { display: block; width: 100%; margin: 7px 0; }
 }
 
 .stage[data-demo] canvas { object-position: center bottom; }
-.light-scene:has(.stage:is([data-demo], [data-avatar]):is([data-costume="ded-moroz"], [data-costume="santa"]))::after {
+.light-scene:has(.stage:is([data-demo], [data-avatar])[data-costume])::after {
   content: '';
   position: absolute;
   right: 15%;
@@ -540,17 +522,17 @@ input { display: block; width: 100%; margin: 7px 0; }
   pointer-events: none;
 }
 
-.stage[data-demo]:is([data-costume="ded-moroz"], [data-costume="santa"]) {
+.stage[data-demo][data-costume] {
   top: 32%;
   bottom: 1%;
 }
-.light-scene:has(.stage:is([data-demo], [data-avatar]):is([data-costume="ded-moroz"], [data-costume="santa"])) .snowman {
+.light-scene:has(.stage:is([data-demo], [data-avatar])[data-costume]) .snowman {
   width: min(18%, 21cqh);
   bottom: 5%;
 }
 @container (aspect-ratio < 3/2) {
-  .stage[data-demo]:is([data-costume="ded-moroz"], [data-costume="santa"]) { top: 28%; }
-  .light-scene:has(.stage:is([data-demo], [data-avatar]):is([data-costume="ded-moroz"], [data-costume="santa"]))::after {
+  .stage[data-demo][data-costume] { top: 28%; }
+  .light-scene:has(.stage:is([data-demo], [data-avatar])[data-costume])::after {
     right: 2%;
     bottom: 9%;
     width: 28%;
@@ -748,7 +730,7 @@ body.filming .snowman { width: min(18%, 22cqh); }
     z-index: -2;
   }
   .light-scene .stage[data-demo][data-costume] {
-    width: min(136%, 98cqh); top: 17%; bottom: 1%; left: 52%;
+    width: min(136%, 98cqh); top: 17%; bottom: 1%; left: 50%;
   }
   .light-scene:has(.stage:is([data-demo], [data-avatar], [data-winter])) .tree {
     width: min(92%, 55cqh); bottom: 6%; left: 14%; transform: translateX(-50%);
@@ -860,7 +842,7 @@ body.filming #framing-status:not(:empty) {
 body.filming:has(#format-bar:not([hidden])) #framing-status { bottom: calc(var(--format-height) + 16px + env(safe-area-inset-bottom)); }
 
 .mode-group { display: flex; align-items: center; }
-.mode-group:has(#active-mode[hidden]) { display: none; }
+.mode-group:empty { display: none; }
 .mode-group summary {
   display: grid;
   place-content: center;
@@ -930,7 +912,7 @@ body.filming:has(#format-bar:not([hidden])) #framing-status { bottom: calc(var(-
 }
 
 /* The mobile dialog borrows the two existing practice canvases. */
-.lesson-bar, #lesson-feedback, #lesson-action, #lesson-meter { display: none; }
+.lesson-bar, #lesson-action, #lesson-meter { display: none; }
 #lesson {
   margin: 0; padding: 0; border: none; width: 100%; max-width: none;
   height: 100dvh; max-height: none; background: #10162e; color: #fff9ed;
@@ -943,14 +925,24 @@ body.filming:has(#format-bar:not([hidden])) #framing-status { bottom: calc(var(-
     url('/winter-village.webp') 27% center / cover;
 }
 #lesson .lesson-bar {
-  display: grid; place-items: center; height: 44px; color: #ffda90; font-weight: 700;
+  display: flex; align-items: center; height: 44px; gap: 6px; width: 100%;
+  padding-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right));
+  color: #ffda90; font-weight: 700; z-index: 1;
 }
 #lesson #practice-close, #lesson #lesson-sound {
-  position: absolute; inset: max(12px, env(safe-area-inset-top)) 16px auto auto;
-  width: 44px; height: 44px; border-radius: 50%; border: none; background: #ffffff18;
-  color: white; padding: 0; font-size: 28px; line-height: 1;
+  position: static; flex: none; height: 44px; border-radius: 24px; border: 1px solid #ffffff52;
+  color: white; background: #1a3051; padding: 0;
 }
-#lesson #practice-close { right: auto; left: 16px; }
+#lesson #lesson-sound { width: 44px; }
+#lesson #practice-close {
+  display: flex; margin-left: auto; align-items: center; gap: 8px;
+  width: auto; padding: 0 12px; font: 700 clamp(16px, 2.2dvh, 20px) system-ui;
+}
+#lesson #practice-close span[aria-hidden] { font: 600 26px/1 system-ui; }
+@media (orientation: landscape) and (max-height: 540px) and (max-width: 700px),
+       (orientation: landscape) and (max-height: 540px) and (pointer: coarse) {
+  #lesson .lesson-bar { width: 100vw; align-self: flex-end; }
+}
 #lesson-sound[aria-pressed=true] .sound-off, #lesson-sound[aria-pressed=false] .sound-on,
 #lesson .practice-label, #lesson #practice-status, #lesson #practice-next { display: none; }
 #lesson .practice-heading { display: contents; }
@@ -972,9 +964,6 @@ body.filming:has(#format-bar:not([hidden])) #framing-status { bottom: calc(var(-
   background: #ffda90; color: #171d32; min-height: 52px; font: bold 20px system-ui;
 }
 #lesson:is([data-state=active],[data-state=finished]) :is(#practice-hint,#lesson-action) { display: none; }
-#lesson[data-state=active] #lesson-feedback {
-  display: block; order: 3; color: #90f5ce; font: 800 clamp(26px, 4.3dvh, 38px) system-ui;
-}
 #lesson[data-state=active] #lesson-meter { display: flex; order: 4; gap: 8px; margin: 10px; }
 #lesson-meter i { width: 74px; height: 9px; border-radius: 8px; background: #394668; }
 #lesson-meter .done { background: #90f5ce; }
@@ -1008,19 +997,15 @@ header #help-menu :is(#mode-heading, #effect-options) { display: none; }
   width: 92%; object-fit: contain; transform: scaleX(-1);
 }
 #lesson[data-state=paused] :is(#practice-pose,#practice-lights) { display: none; }
-#lesson[data-state=active] #practice-pose { min-height: 78px; transform: scaleX(-1); }
+#lesson[data-state=active] #practice-pose { display: none; }
+#lesson[data-state=active] #lesson-camera { width: 100%; flex: 1 1 0; }
 #lesson[data-state=active] h2 { font-size: clamp(21px, 3.6dvh, 32px); }
-#lesson[data-state=active] #lesson-feedback {
-  font-size: clamp(20px, 3dvh, 28px); margin-top: 6px; padding-inline: 10px;
-}
 #lesson[data-state=active] #lesson-meter { margin: 6px; }
-#lesson[data-setup] #lesson-count { font-size: 14px; }
 @media (orientation: landscape) and (max-height: 540px) {
   #lesson:is([data-state=active],[data-state=paused]) #lesson-camera {
     position: absolute; left: 2%; width: 40%; height: 75%; top: 18%;
   }
-  #lesson[data-state=active] #practice-pose { top: 13%; height: 38%; }
-  #lesson[data-state=active] #lesson-camera { top: 53%; height: 44%; }
+  #lesson[data-state=active] #lesson-camera { height: 82%; top: 15%; width: 43%; left: 0; }
 }
 
 /* On wide screens the instructor leads the exercise from center stage. */
@@ -1036,27 +1021,16 @@ header #help-menu :is(#mode-heading, #effect-options) { display: none; }
   }
   #lesson[data-state=active] h2 { font-size: clamp(23px, 4.2dvh, 48px); }
   #lesson[data-state=active] #lesson-camera {
-    position: absolute; top: auto; bottom: 5%; left: 3%;
-    width: min(20vw, 30dvh); height: auto; min-height: 0; max-height: 27dvh;
-    border: 2px solid #ffffff85; border-radius: 16px; background: #0d1835;
+    position: static; width: 100%; height: auto; min-height: 60px;
   }
   #lesson[data-state=paused] #lesson-camera {
     position: static; width: 90%; height: auto; min-height: 70px;
   }
-  #lesson[data-state=active] #lesson-feedback { font-size: clamp(20px, 3.6dvh, 38px); max-width: 50%; }
   #lesson[data-state=active] #practice-next { width: auto; padding-inline: 20px; }
   #lesson #practice-next:hover, #lesson #practice-close:hover, #lesson #lesson-sound:hover { background-color: #ffffff28; }
   #lesson[data-state=finished] #practice-next:hover { background-color: #ffe7b8; }
 }
 
-#lesson:is([data-state=preview],[data-state=active]) #lesson-phase {
-  display: block; order: 0; background: #ffda90; color: #161e36;
-  font: 800 clamp(18px, 3dvh, 34px)/1.15 system-ui;
-  border-radius: 2em; padding: .28em 1em; margin-top: 4px;
-}
-#lesson[data-state=active] #lesson-phase { background: #94d6ff; }
-#lesson[data-state=active][data-success] #lesson-phase { background: #90f5ce; }
-#lesson[data-state=active] #lesson-feedback { color: #e3f3ff; font-size: clamp(16px, 2.4dvh, 26px); }
 #lesson[data-state=preview] #lesson-action {
   background: #111e38cf; color: #fff; border: 1px solid #ffffff66; min-height: 44px;
   font-size: 16px; width: auto; padding-inline: 22px;
@@ -1064,42 +1038,77 @@ header #help-menu :is(#mode-heading, #effect-options) { display: none; }
 @media (max-height: 650px) {
   #lesson[data-state=preview] h2 { font-size: 22px; }
   #lesson[data-state=preview] #practice-pose { min-height: 65px; }
-  #lesson[data-state=preview] #practice-hint { font-size: 15px; margin: 4px 0 8px; }
 }
 
-#lesson-modes {
+:is(#lesson-modes,#active-mode) {
   display: flex; width: min(94%, 420px); gap: 4px; margin-top: 3px;
   padding: 3px; border: 1px solid #ffffff30; border-radius: 24px; background: #07122aa6;
 }
-#lesson-modes button {
+:is(#lesson-modes,#active-mode) button {
   flex: 1; min-height: 34px; padding: 3px 5px; border: 0; border-radius: 20px;
   background: transparent; color: #d2e0fa; font-size: clamp(13px, 2dvh, 17px); font-weight: 650;
 }
-#lesson-modes button:hover { background: #29486e; }
-#lesson-modes button[aria-pressed=true] { color: #101c32; background: #f0f4ff; }
+:is(#lesson-modes,#active-mode) button:hover { background: #29486e; }
+:is(#lesson-modes,#active-mode) button[aria-pressed=true] { color: #101c32; background: #f0f4ff; }
 #lesson[data-switch] #lesson-meter, #lesson[data-state=finished] #lesson-modes { display: none; }
-#lesson[data-state=preview] #practice-hint { color: #d2e0fa; }
 @media (max-height: 620px) {
   #lesson #practice-lights { max-height: 26px; }
-  #lesson[data-state=active] #practice-pose { min-height: 58px; }
   #lesson[data-state=active] #lesson-camera { min-height: 60px; }
 }
 
-#lesson #clap-hint {
-  order: 7; margin: 5px 10px 0; color: #ffda90; text-wrap: balance;
-  font-size: clamp(14px, 2dvh, 18px); font-weight: 600; line-height: 1.25;
+#lesson #practice-title:empty { display: none; }
+#lesson #lesson-instruction :is(#practice-hint,#practice-status) { margin: 8px auto; }
+#lesson #practice-hint:empty { display: none; }
+#lesson #lesson-instruction { order: 1; width: 100%; }
+#lesson #lesson-time { display: none; }
+#lesson:is([data-state=preview],[data-state=active]) #lesson-instruction {
+  position: relative; overflow: hidden; width: min(94%, 760px); border-radius: 20px;
+  margin: 6px auto; padding: 12px 8px; color: #09172e; background: #ffda90;
+  box-shadow: 0 6px 24px #0510264d;
+}
+#lesson[data-state=active] #lesson-instruction { background: #9adaff; }
+#lesson[data-success] #lesson-instruction { background: #91e7cc; }
+#lesson:is([data-state=preview],[data-state=active]) #lesson-phase {
+  display: block; font: 850 clamp(24px, min(7.6vw, 5dvh), 48px)/1.13 system-ui;
+  letter-spacing: -.035em; text-wrap: balance;
+}
+#lesson:is([data-state=preview],[data-state=active]) #practice-title {
+  margin: 4px 0 0; padding: 0; color: inherit; text-wrap: balance;
+  font: 650 clamp(19px, min(5.7vw, 3.6dvh), 34px)/1.14 system-ui;
+}
+#lesson[data-state=preview] #lesson-time {
+  display: block; position: absolute; inset: auto 0 0; height: 5px;
+  transform-origin: left; background: #995113;
+}
+#lesson[data-state=preview] #lesson-action {
+  width: min(94%, 420px); padding: 7px 8px; border-radius: 18px;
+  background: #10213edf; border: 1px solid #829abe; color: #fff; font-size: 19px;
+}
+#lesson #practice-pose { transform: scaleX(-1); }
+@media (max-height: 650px) {
+  #lesson:is([data-state=preview],[data-state=active]) #lesson-instruction { padding: 8px 6px 10px; margin: 3px 0; }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  #lesson #lesson-modes { margin-top: 0; }
+  #lesson #practice-lights { max-height: 18px; }
+  #lesson[data-state=preview] #lesson-action { padding: 4px; }
 }
 
-#lesson .lesson-bar #lesson-phase {
-  grid-area: 1 / 1; margin: 0; max-width: calc(100vw - 132px);
-  font-size: clamp(16px, 2.6dvh, 23px); padding: .32em .8em;
+#active-mode[hidden] { display: none; }
+#active-mode:not([hidden]) {
+  position: fixed; z-index: 4; margin: 0;
+  top: max(18px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+  width: min(364px, 46vw); backdrop-filter: blur(16px);
 }
-#lesson #lesson-count:empty, #lesson #practice-hint:empty { display: none; }
-#lesson[data-state=preview] h2 { max-width: 21em; }
-#lesson[data-state=preview] #lesson-action {
-  width: min(92%, 360px); padding: 8px 10px; border-radius: 20px;
-  background: #91e7cc; color: #0b2030; font-size: 19px;
+@media (max-width: 960px) {
+  #active-mode:not([hidden]) {
+    top: calc(max(12px, env(safe-area-inset-top)) + 50px);
+    width: min(90vw, 360px);
+  }
 }
-#lesson #lesson-action #clap-hint {
-  display: block; margin: 2px 0 0; font-size: 14px; color: #173c43; font-weight: 500;
+@media (max-height: 500px) and (min-width: 561px) and (max-width: 960px) {
+  #active-mode:not([hidden]) {
+    top: max(12px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left));
+    width: min(46vw, 360px); transform: none;
+  }
 }
